@@ -6,7 +6,7 @@
 // registry. This crate's are integration tests, so the unit-test build is empty.
 #![cfg(not(test))]
 
-#[path = "../../../launcher/src"]
+#[path = "../../horizon-client/src/ha_launcher"]
 mod launcher {
     #[rustfmt::skip]
     pub mod browser;
