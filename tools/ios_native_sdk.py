@@ -501,9 +501,18 @@ def add(index: Path, out: Path, wanted: list[str]) -> None:
     if out.exists():
         shutil.rmtree(out)
     plans = []
+    fallback_index = ROOT / "packaging" / "ios" / "registry" / "index.json"
     for mod_id, version in sorted(asked):
         try:
-            files = members(fetch(find(index, mod_id, version)))
+            try:
+                entry = find(index, mod_id, version)
+            except Refused:
+                # A pinned package may be newer than the upstream index snapshot this runner fetched.
+                # Only use the port's checked-in index as a fallback for that exact id and version.
+                if index.resolve() == fallback_index.resolve():
+                    raise
+                entry = find(fallback_index, mod_id, version)
+            files = members(fetch(entry))
             p = plan(files)
             if (p["id"], p["version"]) != (mod_id, version):
                 raise Refused(f"{mod_id} {version}: the package says it is {p['id']} {p['version']}")
