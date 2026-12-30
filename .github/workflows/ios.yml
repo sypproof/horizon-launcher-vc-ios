@@ -192,7 +192,8 @@ jobs:
     # After native staging and catalog preflight when either is requested.
     needs: [stage, catalog-preflight]
     if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && (needs.catalog-preflight.result == 'success' || needs.catalog-preflight.result == 'skipped') }}
-    runs-on: macos-15
+    # Intel hosts can cross-compile the arm64 iOS target; try this pool after repeated ARM runner allocation failures.
+    runs-on: macos-15-intel
     timeout-minutes: 240
     env:
       IOS_TARGET: aarch64-apple-ios
