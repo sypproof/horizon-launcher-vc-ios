@@ -353,6 +353,14 @@ def patch_voice_chat_api(work: Path, mod_id: str) -> None:
             1,
         ),
         (
+            '            let uuid = entity.known_uuid(host)?;',
+            '            let uuid = host.client_session().client_tab_list()?;\n'
+            '            let uuid = uuid.entries.iter().find(|entry| {\n'
+            '                host.player(entry.uuid).is_some_and(|player| player.entity() == entity)\n'
+            '            })?.uuid;',
+            1,
+        ),
+        (
             '    if host.native_corner_shown(Corner::TopLeft) {',
             '    if host.hud_mode() == mod_api::HudMode::AllVisible {',
             1,
