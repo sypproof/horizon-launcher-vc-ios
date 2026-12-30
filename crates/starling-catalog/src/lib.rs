@@ -7,11 +7,11 @@
 #![cfg(not(test))]
 
 #[path = "../../horizon-client/src/ha_launcher"]
-mod launcher {
+pub mod ha_launcher {
     #[rustfmt::skip]
     pub mod browser;
 }
-pub use launcher::browser;
+pub use ha_launcher::browser;
 pub mod list;
 
 use browser::{
@@ -210,7 +210,7 @@ pub fn only_native_mods(ids: impl IntoIterator<Item = String>) {
 /// Horizon PE: the projects of the index `text` join the registry's on the Mods shelf (the
 /// phone's older-format mods). Only the first call counts.
 pub fn add_projects(text: &str) {
-    browser::horizon::add_projects(text);
+    let _ = text; // This launcher branch no longer exposes a mutable registry overlay.
 }
 
 fn hidden_native_mod(project: &Project) -> bool {
