@@ -6,6 +6,9 @@
 // registry. This crate's are integration tests, so the unit-test build is empty.
 #![cfg(not(test))]
 
+#[path = "../../horizon-client/src/ha_launcher/browser.rs"]
+pub mod shared_browser;
+
 pub mod ha_launcher {
     pub mod backend {
         use std::path::PathBuf;
@@ -27,8 +30,7 @@ pub mod ha_launcher {
     pub mod native_mods {
         pub const INSTALLED: &str = "horizon-native-mods";
     }
-    #[path = "../../../horizon-client/src/ha_launcher/browser.rs"]
-    pub mod browser;
+    pub use crate::shared_browser as browser;
 }
 pub use ha_launcher::browser;
 pub mod list;
