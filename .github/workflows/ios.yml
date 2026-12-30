@@ -219,6 +219,14 @@ jobs:
           tar -xzf "$RUNNER_TEMP/staged/staged-source.tar.gz"
           cp "$RUNNER_TEMP/staged/native-mods.json" "$RUNNER_TEMP/native-mods.json"
           echo "::notice::built with $(cat "$RUNNER_TEMP/staged/names.txt")"
+      # The catalog packager has unit checks for target dependencies and vendored path crates.
+      - name: Test the catalog mod packager
+        if: ${{ inputs.catalog_mods }}
+        run: python3 tools/ios_native_sdk.py --self-test
+      # The catalog packager has unit checks for target dependencies and vendored path crates.
+      - name: Test the catalog mod packager
+        if: ${{ inputs.catalog_mods }}
+        run: python3 tools/ios_native_sdk.py --self-test
       # After the old-format mods: the stage writes the source anew, and these are crates beside it.
       - name: Add the catalog mods to the program
         if: ${{ inputs.catalog_mods }}
