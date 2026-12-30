@@ -353,11 +353,6 @@ def patch_voice_chat_api(work: Path, mod_id: str) -> None:
             1,
         ),
         (
-            '        let Some(level) = host.client_session().client_level() else {\n',
-            '        let Some(level) = host.level(host.dimension()) else {\n',
-            1,
-        ),
-        (
             '    if host.native_corner_shown(Corner::TopLeft) {',
             '    if host.hud_mode() == mod_api::HudMode::AllVisible {',
             1,
