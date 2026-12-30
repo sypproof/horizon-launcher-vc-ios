@@ -27,7 +27,7 @@ pub mod ha_launcher {
     pub mod native_mods {
         pub const INSTALLED: &str = "horizon-native-mods";
     }
-    #[path = "../../horizon-client/src/ha_launcher/browser.rs"]
+    #[path = "../../../horizon-client/src/ha_launcher/browser.rs"]
     pub mod browser;
 }
 pub use ha_launcher::browser;
