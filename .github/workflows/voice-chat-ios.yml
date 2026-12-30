@@ -27,3 +27,4 @@ jobs:
       artifact: horizon-pe-ios-voice-chat
       retention: 7
       simulator: false
+# Re-run after catalog shared-browser path fix.
