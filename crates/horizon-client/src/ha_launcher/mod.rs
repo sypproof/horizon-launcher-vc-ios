@@ -29,7 +29,7 @@ pub(crate) mod search_queue;
 pub(crate) mod shader_catalog;
 // Horizon's desktop launcher's catalog search, downloads and skins, as Horizon Android shared them
 // (launcher/src at v0.7.8).
-pub(crate) mod browser;
+pub mod browser;
 pub(crate) mod proxy;
 pub(crate) mod skins;
 // Starling's accounts under the names Horizon's launcher gave them (account.rs).
