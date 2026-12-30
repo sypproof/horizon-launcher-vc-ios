@@ -438,54 +438,80 @@ mod ios {
         }
     }
 
+    // Shared Worlds and the Simple Voice Chat mod can both hold the microphone. Keep the
+    // recording category active until the last client releases it; otherwise one voice system
+    // could silently switch the other back to Ambient.
+    static RECORDING_USERS: Mutex<usize> = Mutex::new(0);
+
     pub fn begin_recording(choice: Choice) -> Result<(), String> {
         let session = session().ok_or("no audio session")?;
-        // Bluetooth stays headphones (A2DP) unless its own microphone is asked for.
-        let mut options = MIX_WITH_OTHERS | DEFAULT_TO_SPEAKER | ALLOW_BLUETOOTH_A2DP;
-        if choice == Choice::Bluetooth {
-            options |= ALLOW_BLUETOOTH;
+        let mut users = RECORDING_USERS.lock().unwrap_or_else(|e| e.into_inner());
+        if *users == 0 {
+            // Bluetooth stays headphones (A2DP) unless its own microphone is asked for.
+            let mut options = MIX_WITH_OTHERS | DEFAULT_TO_SPEAKER | ALLOW_BLUETOOTH_A2DP;
+            if choice == Choice::Bluetooth {
+                options |= ALLOW_BLUETOOTH;
+            }
+            if !set_category(&session, "AVAudioSessionCategoryPlayAndRecord", options) {
+                return Err("the system refused to record".into());
+            }
+            // SAFETY: `setActive:error:`, no error wanted.
+            let active: bool = unsafe {
+                msg_send![
+                    &*session,
+                    setActive: true,
+                    error: std::ptr::null_mut::<*mut AnyObject>()
+                ]
+            };
+            if !active {
+                return Err("the audio session couldn't be taken (a call may be under way)".into());
+            }
         }
-        if !set_category(&session, "AVAudioSessionCategoryPlayAndRecord", options) {
-            return Err("the system refused to record".into());
-        }
-        // SAFETY: `setActive:error:`, no error wanted.
-        let active: bool = unsafe {
-            msg_send![
-                &*session,
-                setActive: true,
-                error: std::ptr::null_mut::<*mut AnyObject>()
-            ]
-        };
-        if !active {
-            return Err("the audio session couldn't be taken (a call may be under way)".into());
-        }
-        // The microphone asked for, when it is there; otherwise (and for Automatic) the
-        // system's own choice stands.
+
+        // Automatic leaves another active voice client's explicit input choice alone.
+        // A non-automatic choice still takes effect when a player selected one.
         let wanted = match choice {
             Choice::Automatic => None,
             Choice::BuiltIn => Some(InputKind::BuiltIn),
             Choice::Wired => Some(InputKind::Wired),
             Choice::Bluetooth => Some(InputKind::Bluetooth),
         };
-        let preferred = wanted.and_then(|kind| {
-            available()
+        if let Some(kind) = wanted {
+            let preferred = available()
                 .into_iter()
-                .find(|p| input_kind(&port(p).0) == kind)
-        });
-        // SAFETY: `setPreferredInput:error:` with a port of this session's or nil (which
-        // clears an earlier preference), no error wanted.
-        let _: bool = unsafe {
-            msg_send![
-                &*session,
-                setPreferredInput: preferred.as_deref(),
-                error: std::ptr::null_mut::<*mut AnyObject>()
-            ]
-        };
+                .find(|p| input_kind(&port(p).0) == kind);
+            // SAFETY: the port belongs to this session; nil means the requested route is absent.
+            let _: bool = unsafe {
+                msg_send![
+                    &*session,
+                    setPreferredInput: preferred.as_deref(),
+                    error: std::ptr::null_mut::<*mut AnyObject>()
+                ]
+            };
+        }
+        *users += 1;
         Ok(())
     }
 
     pub fn end_recording() {
+        let mut users = RECORDING_USERS.lock().unwrap_or_else(|e| e.into_inner());
+        if *users == 0 {
+            return;
+        }
+        *users -= 1;
+        if *users != 0 {
+            return;
+        }
         if let Some(session) = session() {
+            // Clear an explicit input choice only when nobody is recording any more.
+            // SAFETY: nil clears the preference for the shared AVAudioSession.
+            let _: bool = unsafe {
+                msg_send![
+                    &*session,
+                    setPreferredInput: Option::<&AnyObject>::None,
+                    error: std::ptr::null_mut::<*mut AnyObject>()
+                ]
+            };
             // What the game has without the microphone (`audio_session`): playing only,
             // silenced by the ring switch, beside other apps' sound.
             set_category(&session, "AVAudioSessionCategoryAmbient", 0);
