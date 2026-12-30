@@ -6,9 +6,28 @@
 // registry. This crate's are integration tests, so the unit-test build is empty.
 #![cfg(not(test))]
 
-#[path = "../../horizon-client/src/ha_launcher"]
 pub mod ha_launcher {
-    #[rustfmt::skip]
+    pub mod backend {
+        use std::path::PathBuf;
+        pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+        pub fn game_home() -> PathBuf {
+            std::env::var_os("HORIZON_HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| std::env::current_dir().unwrap_or_default())
+        }
+        pub fn game_mod_api_level() -> Option<u32> { None }
+    }
+    pub mod proxy {
+        pub fn spec_for(url: &str) -> Option<String> {
+            let scheme = horizon_port_pack::net::scheme_of(url)?;
+            if horizon_port_pack::net::direct(url) { None }
+            else { horizon_port_pack::net::env_for(scheme) }
+        }
+    }
+    pub mod native_mods {
+        pub const INSTALLED: &str = "horizon-native-mods";
+    }
+    #[path = "../../horizon-client/src/ha_launcher/browser.rs"]
     pub mod browser;
 }
 pub use ha_launcher::browser;
