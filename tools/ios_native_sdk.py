@@ -329,30 +329,30 @@ def patch_voice_chat_ios(work: Path, mod_id: str) -> None:
         return
     path = work / "src" / "engine" / "audio" / "cpal.rs"
     source = path.read_text(encoding="utf-8")
-    anchor = '                let host = cpal::default_host();\\n'
+    anchor = '                let host = cpal::default_host();\n'
     if source.count(anchor) != 1 or "begin_ios_microphone_session" in source:
         raise Refused("voice_chat: its CPAL backend is not the expected source for the iOS audio-session patch")
     source = source.replace(
         anchor,
-        '                #[cfg(target_os = "ios")]\\n'
-        '                let ios_recording = begin_ios_microphone_session();\\n'
-        '                #[cfg(target_os = "ios")]\\n'
-        '                if let Err(error) = &ios_recording {\\n'
-        '                    eprintln!("voice_chat: iOS microphone session: {error}");\\n'
-        '                }\\n'
+        '                #[cfg(target_os = "ios")]\n'
+        '                let ios_recording = begin_ios_microphone_session();\n'
+        '                #[cfg(target_os = "ios")]\n'
+        '                if let Err(error) = &ios_recording {\n'
+        '                    eprintln!("voice_chat: iOS microphone session: {error}");\n'
+        '                }\n'
         + anchor,
         1,
     )
-    ending = '                drop(input);\\n                drop(output);\\n                mic.clear();\\n'
+    ending = '                drop(input);\n                drop(output);\n                mic.clear();\n'
     if source.count(ending) != 1:
         raise Refused("voice_chat: its CPAL backend shutdown is not the expected source")
     source = source.replace(
         ending,
         ending
-        + '                #[cfg(target_os = "ios")]\\n'
-        + '                if ios_recording.is_ok() {\\n'
-        + '                    horizon_gamecontroller::voice::end_recording();\\n'
-        + '                }\\n',
+        + '                #[cfg(target_os = "ios")]\n'
+        + '                if ios_recording.is_ok() {\n'
+        + '                    horizon_gamecontroller::voice::end_recording();\n'
+        + '                }\n',
         1,
     )
     helper = '''
@@ -384,7 +384,7 @@ fn begin_ios_microphone_session() -> Result<(), String> {
 }
 
 '''
-    marker = 'type DeviceChoice = (Option<String>, Option<String>);\\n'
+    marker = 'type DeviceChoice = (Option<String>, Option<String>);\n'
     if source.count(marker) != 1:
         raise Refused("voice_chat: its CPAL backend declarations are not the expected source")
     source = source.replace(marker, marker + helper, 1)
