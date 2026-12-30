@@ -3,6 +3,7 @@ name: Voice Chat iOS build
 on:
   push:
     branches: [shared-worlds-mods]
+  workflow_dispatch:
     paths:
       - ".github/workflows/voice-chat-ios.yml"
       - ".github/workflows/ios.yml"
