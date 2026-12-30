@@ -149,7 +149,7 @@ def plan(files: dict[str, bytes]) -> dict:
     if "Cargo.toml" not in files or "src/lib.rs" not in files:
         raise Refused(f"{mod_id}: the package has no Cargo.toml or src/lib.rs")
     cargo = tomllib.loads(files["Cargo.toml"].decode("utf-8"))
-    for section in ("build-dependencies", "target", "patch", "replace", "workspace"):
+    for section in ("build-dependencies", "patch", "replace", "workspace"):
         if section in cargo:
             raise Refused(f"{mod_id}: its Cargo.toml has [{section}], which a build from the catalog does not take")
     if cargo.get("package", {}).get("build"):
@@ -158,17 +158,53 @@ def plan(files: dict[str, bytes]) -> dict:
         raise Refused(f"{mod_id}: a procedural macro is no mod")
     api_name = None
     dependencies = []
-    for name, spec in cargo.get("dependencies", {}).items():
-        package = spec.get("package", name) if isinstance(spec, dict) else name
+    target_dependencies = {}
+
+    def dependency(name: str, spec, target: str | None = None) -> tuple[str, dict | None]:
+        nonlocal api_name
+        if isinstance(spec, str):
+            spec = {"version": spec}
+        if not isinstance(spec, dict):
+            raise Refused(f"{mod_id}: its dependency {name} has a manifest this builder does not take")
+        package = spec.get("package", name)
         if package == API:
+            if target is not None:
+                raise Refused(f"{mod_id}: {API} must be an ordinary dependency, not target-specific")
+            if api_name is not None:
+                raise Refused(f"{mod_id}: it names {API} more than once")
             api_name = name
-            dependencies.append((name, None))
-        elif isinstance(spec, str):
-            dependencies.append((name, {"version": spec}))
-        elif any(key in spec for key in ("path", "git", "registry", "registry-index")):
+            return name, None
+        if any(key in spec for key in ("git", "registry", "registry-index")):
             raise Refused(f"{mod_id}: its dependency {name} is not a registry crate")
-        else:
-            dependencies.append((name, spec))
+        if "path" in spec:
+            local = spec["path"]
+            if (not isinstance(local, str) or not local or "\\" in local
+                    or Path(local).is_absolute() or ".." in Path(local).parts):
+                raise Refused(f"{mod_id}: its local dependency {name} has an unsafe path")
+            manifest_path = (Path(local) / "Cargo.toml").as_posix()
+            if manifest_path not in files:
+                raise Refused(f"{mod_id}: its local dependency {name} is missing {manifest_path}")
+        return name, spec
+
+    for name, spec in cargo.get("dependencies", {}).items():
+        dependencies.append(dependency(name, spec))
+
+    for target, tables in cargo.get("target", {}).items():
+        if not isinstance(tables, dict) or set(tables) - {"dependencies"}:
+            raise Refused(f"{mod_id}: target {target!r} has tables this builder does not take")
+        rows = []
+        for name, spec in tables.get("dependencies", {}).items():
+            rows.append(dependency(name, spec, target))
+        target_dependencies[target] = rows
+
+    # Voice Chat's iOS microphone session is managed by this port's CoreAudio bridge.
+    # CPAL still supplies the streams; this dependency lets the mod request permission
+    # and switch AVAudioSession to PlayAndRecord before opening its microphone stream.
+    if mod_id == "voice_chat":
+        target_dependencies.setdefault('cfg(target_os = "ios")', []).append(
+            ("horizon-gamecontroller", {"path": "../../crates/horizon-gamecontroller"})
+        )
+
     if api_name is None:
         raise Refused(f"{mod_id}: it does not depend on {API}")
     side = SIDES.get(manifest.get("side", "both"))
@@ -181,6 +217,7 @@ def plan(files: dict[str, bytes]) -> dict:
         "hooks": hooks_path(files, mod_id),
         "api": API_LIB if api_name == API else api_name.replace("-", "_"),
         "dependencies": dependencies,
+        "target_dependencies": target_dependencies,
         "edition": str(cargo.get("package", {}).get("edition", "2024")),
         "features": cargo.get("features", {}),
     }
@@ -208,14 +245,19 @@ def package_manifest(p: dict) -> str:
     lines = ["[package]", f'name = "hmod-{p["id"]}"', f'version = "0.0.0"', f'edition = "{p["edition"]}"',
              "publish = false", "", "[lib]", f'name = "hmod_{p["id"]}"', 'path = "src/lib.rs"', "",
              "[dependencies]"]
-    for name, spec in p["dependencies"]:
+    def dependency_line(name: str, spec) -> str:
         if spec is None:
             package = "" if name == API else f'package = "{API}", '
-            lines.append(f'{name} = {{ {package}path = "{api}" }}')
-        else:
-            lines.append(f"{name} = {value(spec)}")
+            return f'{name} = {{ {package}path = "{api}" }}'
+        return f"{name} = {value(spec)}"
+
+    for name, spec in p["dependencies"]:
+        lines.append(dependency_line(name, spec))
     if p["features"]:
         lines += ["", "[features]"] + [f"{name} = {value(list(on))}" for name, on in p["features"].items()]
+    for target, dependencies in p.get("target_dependencies", {}).items():
+        lines += ["", f"[target.{json.dumps(target)}.dependencies]"]
+        lines += [dependency_line(name, spec) for name, spec in dependencies]
     return "\n".join(lines) + "\n"
 
 
@@ -281,6 +323,74 @@ pub fn built() -> (
 '''
 
 
+def patch_voice_chat_ios(work: Path, mod_id: str) -> None:
+    """Use this app's AVAudioSession bridge before CPAL opens the iOS microphone."""
+    if mod_id != "voice_chat":
+        return
+    path = work / "src" / "engine" / "audio" / "cpal.rs"
+    source = path.read_text(encoding="utf-8")
+    anchor = '                let host = cpal::default_host();\\n'
+    if source.count(anchor) != 1 or "begin_ios_microphone_session" in source:
+        raise Refused("voice_chat: its CPAL backend is not the expected source for the iOS audio-session patch")
+    source = source.replace(
+        anchor,
+        '                #[cfg(target_os = "ios")]\\n'
+        '                let ios_recording = begin_ios_microphone_session();\\n'
+        '                #[cfg(target_os = "ios")]\\n'
+        '                if let Err(error) = &ios_recording {\\n'
+        '                    eprintln!("voice_chat: iOS microphone session: {error}");\\n'
+        '                }\\n'
+        + anchor,
+        1,
+    )
+    ending = '                drop(input);\\n                drop(output);\\n                mic.clear();\\n'
+    if source.count(ending) != 1:
+        raise Refused("voice_chat: its CPAL backend shutdown is not the expected source")
+    source = source.replace(
+        ending,
+        ending
+        + '                #[cfg(target_os = "ios")]\\n'
+        + '                if ios_recording.is_ok() {\\n'
+        + '                    horizon_gamecontroller::voice::end_recording();\\n'
+        + '                }\\n',
+        1,
+    )
+    helper = '''
+#[cfg(target_os = "ios")]
+fn begin_ios_microphone_session() -> Result<(), String> {
+    use horizon_gamecontroller::voice::{self, Choice, Permission};
+
+    match voice::mic_permission() {
+        Permission::Granted => {}
+        Permission::Denied => return Err(
+            "microphone permission is denied; enable it for Horizon PE in iOS Settings".into()
+        ),
+        Permission::Unknown => {
+            voice::request_mic_permission();
+            for _ in 0..300 {
+                match voice::mic_permission() {
+                    Permission::Granted => break,
+                    Permission::Denied => return Err("microphone permission was denied".into()),
+                    Permission::Unknown => std::thread::sleep(Duration::from_millis(100)),
+                }
+            }
+            if voice::mic_permission() != Permission::Granted {
+                return Err("timed out waiting for microphone permission".into());
+            }
+        }
+    }
+
+    voice::begin_recording(Choice::Automatic)
+}
+
+'''
+    marker = 'type DeviceChoice = (Option<String>, Option<String>);\\n'
+    if source.count(marker) != 1:
+        raise Refused("voice_chat: its CPAL backend declarations are not the expected source")
+    source = source.replace(marker, marker + helper, 1)
+    path.write_text(source, encoding="utf-8")
+
+
 def unpack(folder: Path, mod_id: str, files: dict[str, bytes], p: dict) -> None:
     """The mod as the workspace package `folder/<id>/`, with its entry for the program."""
     work = folder / mod_id
@@ -288,6 +398,7 @@ def unpack(folder: Path, mod_id: str, files: dict[str, bytes], p: dict) -> None:
         target = work / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+    patch_voice_chat_ios(work, mod_id)
     (work / "Cargo.toml").write_text(package_manifest(p), encoding="utf-8")
     with open(work / "src" / "lib.rs", "a", encoding="utf-8") as lib:
         lib.write(ENTRY.format(api=p["api"], id=mod_id, hooks=p["hooks"]))
@@ -451,6 +562,18 @@ def self_test() -> None:
     assert 'name = "hmod-zoom"' in made and 'name = "hmod_zoom"' in made, made
     assert 'serde = { version = "1" }' in made, made
     assert "crates/horizon-mod-api" in made and ".horizon" not in made, made
+    # Target-specific dependencies and an included local crate are preserved for iOS catalog mods.
+    target_cargo = (cargo + '[target.\'cfg(target_arch = "wasm32")\'.dependencies]\n'
+                    'getrandom = { version = "0.2", features = ["js"] }\n'
+                    '[target.\'cfg(not(target_arch = "wasm32"))\'.dependencies]\n'
+                    'cpal = "0.16"\nopus-rs = { path = "src/opus-rs" }\n')
+    local_files = {"src/opus-rs/Cargo.toml": b'[package]\nname = "opus-rs"\nversion = "0.1.0"\n'}
+    p_target = plan(package(manifest.replace('"zoom"', '"voice_chat"'), target_cargo, more=local_files))
+    made_target = package_manifest(p_target)
+    assert 'getrandom = { version = "0.2", features = ["js"] }' in made_target, made_target
+    assert 'cpal = { version = "0.16" }' in made_target, made_target
+    assert 'opus-rs = { path = "src/opus-rs" }' in made_target, made_target
+    assert 'horizon-gamecontroller = { path = "../../crates/horizon-gamecontroller" }' in made_target, made_target
     # The API crate under another name, and the attribute in a module of its own.
     renamed = cargo.replace("horizon-mod-api = {", 'mod_api = { package = "horizon-mod-api",')
     p = plan(package(manifest, renamed, lib="mod hud;\n", more={"src/hud/mod.rs": b"#[mod_api::horizon_mod]\nstruct H;\n"}))
