@@ -9,6 +9,9 @@ on:
       - "tools/ios_native_sdk.py"
       - "crates/horizon-gamecontroller/src/voice.rs"
       - "packaging/ios/registry/index.json"
+      - "crates/starling-catalog/**"
+      - "crates/horizon-client/src/ha_launcher/browser.rs"
+      - "crates/horizon-client/src/ha_launcher/browser/**"
   workflow_dispatch:
 
 permissions:
