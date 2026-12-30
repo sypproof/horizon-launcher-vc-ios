@@ -323,6 +323,94 @@ pub fn built() -> (
 '''
 
 
+def patch_voice_chat_api(work: Path, mod_id: str) -> None:
+    """Adapt Voice Chat 1.1.3 to this branch's current client mod API."""
+    if mod_id != "voice_chat":
+        return
+    path = work / "src" / "hooks.rs"
+    source = path.read_text(encoding="utf-8")
+    replacements = [
+        (
+            '        for (code, entries) in vc::i18n::game_translations() {\n'
+            '            host.set_translations(code, &entries);\n'
+            '        }\n',
+            '',
+            1,
+        ),
+        (
+            '    let Some(level) = host.client_session().client_level() else {\n'
+            '        return Vec::new();\n'
+            '    };\n'
+            '    let eye = listener.eye;\n'
+            '    let Some(entities) = level.entities_in(\n'
+            '        host,\n',
+            '    let Some(level) = host.level(host.dimension()) else {\n'
+            '        return Vec::new();\n'
+            '    };\n'
+            '    let eye = listener.eye;\n'
+            '    let Some(entities) = host.level_entities_in(\n'
+            '        level,\n',
+            1,
+        ),
+        (
+            '        let Some(level) = host.client_session().client_level() else {\n',
+            '        let Some(level) = host.level(host.dimension()) else {\n',
+            1,
+        ),
+        (
+            '    if host.native_corner_shown(Corner::TopLeft) {',
+            '    if host.hud_mode() == mod_api::HudMode::AllVisible {',
+            1,
+        ),
+        (
+            '    if host.native_corner_shown(Corner::BottomLeft) {',
+            '    if host.hud_mode() == mod_api::HudMode::AllVisible {',
+            1,
+        ),
+        (
+            '                vc::ui::Draw::PlayerFace { uuid, dst } => {\n'
+            '                    let _ = event.draw.gui_paint(&[GuiDraw::PlayerFace {\n'
+            '                        uuid,\n'
+            '                        x: dst[0].round() as i32,\n'
+            '                        y: dst[1].round() as i32,\n'
+            '                        size: dst[2].round() as i32,\n'
+            '                        hat: true,\n'
+            '                        flip: false,\n'
+            '                        color: 0xFFFF_FFFF,\n'
+            '                    }]);\n'
+            '                }\n',
+            '                vc::ui::Draw::PlayerFace { .. } => {}\n',
+            1,
+        ),
+        (
+            '    let _ = draw.gui_paint(&[GuiDraw::PlayerFace {\n'
+            '        uuid: head.uuid,\n'
+            '        x: (x + 1.0) as i32,\n'
+            '        y: (y + 1.0) as i32,\n'
+            '        size: 14,\n'
+            '        hat: true,\n'
+            '        flip: false,\n'
+            '        color: 0xFFFF_FFFF,\n'
+            '    }]);\n',
+            '',
+            1,
+        ),
+    ]
+    for old, new, count in replacements:
+        if source.count(old) != count:
+            raise Refused(
+                f"voice_chat: expected {count} occurrence(s) of an API compatibility anchor; "
+                "the pinned 1.1.3 source has changed"
+            )
+        source = source.replace(old, new, count)
+    source = source.replace(
+        '    ClientHost, ConfigKind, Corner, DrawContext, Flow, GuiDraw, Hooks, Identifier, KeyRegistration,\n',
+        '    ClientHost, ConfigKind, Corner, DrawContext, Flow, Hooks, Identifier, KeyRegistration,\n',
+        1,
+    )
+    path.write_text(source, encoding="utf-8")
+
+
 def patch_voice_chat_ios(work: Path, mod_id: str) -> None:
     """Use this app's AVAudioSession bridge before CPAL opens the iOS microphone."""
     if mod_id != "voice_chat":
@@ -398,6 +486,7 @@ def unpack(folder: Path, mod_id: str, files: dict[str, bytes], p: dict) -> None:
         target = work / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+    patch_voice_chat_api(work, mod_id)
     patch_voice_chat_ios(work, mod_id)
     (work / "Cargo.toml").write_text(package_manifest(p), encoding="utf-8")
     with open(work / "src" / "lib.rs", "a", encoding="utf-8") as lib:
