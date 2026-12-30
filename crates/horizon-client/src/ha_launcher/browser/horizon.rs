@@ -726,7 +726,7 @@ fn native_mods_dir() -> &'static str {
     }
     #[cfg(not(target_os = "android"))]
     {
-        crate::ha_launcher::native_mods::INSTALLED
+        "horizon-native-mods"
     }
 }
 
