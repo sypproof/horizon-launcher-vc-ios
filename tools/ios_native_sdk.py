@@ -348,8 +348,8 @@ def patch_voice_chat_api(work: Path, mod_id: str) -> None:
             '        return Vec::new();\n'
             '    };\n'
             '    let eye = listener.eye;\n'
-            '    let Some(entities) = host.level_entities_in(\n'
-            '        level,\n',
+            '    let Some(entities) = level.entities_in(\n'
+            '        host,\n',
             1,
         ),
         (
