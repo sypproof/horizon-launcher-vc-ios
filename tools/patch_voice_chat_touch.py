@@ -371,6 +371,22 @@ worker.write_text(source, encoding="utf-8")
 print("Added a tested non-spatial fallback for server-approved entity voice with missing player metadata")
 
 
+
+
+# The catalog packaging step names the mod from Cargo's package ID. Keep the
+# declared config file and the save path aligned with that ID so settings
+# actually persist under the file Horizon creates.
+config = Path("native-mods-build/voice_chat/src/config.rs")
+source = config.read_text(encoding="utf-8")
+old_file = 'const FILE: &str = "voice_chat-client.toml";'
+new_file = 'const FILE: &str = concat!(env!("CARGO_PKG_NAME"), "-client.toml");'
+if old_file in source:
+    source = source.replace(old_file, new_file, 1)
+elif new_file not in source:
+    raise SystemExit("Voice Chat config filename declaration changed unexpectedly")
+config.write_text(source, encoding="utf-8")
+print("Aligned Voice Chat config declaration/save path with the packaged mod ID")
+
 # Upstream tests used Text::plain(), which this Horizon fork intentionally does
 # not expose: Text components remain structured and unresolved. Test fallbacks.
 tests = Path("native-mods-build/voice_chat/src/engine/tests.rs")
