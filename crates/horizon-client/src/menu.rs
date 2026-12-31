@@ -5103,6 +5103,16 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_right_click_with_a_carried_stack_places_one_item() {
+        with_menu(Kind::Inventory, |env, menu| {
+            menu.carried = stack("stone", 64);
+            menu.click(env, 9, 1, Input::Pickup).unwrap();
+            assert_eq!(menu.slot(9).map(|item| item.count), Some(1));
+            assert_eq!(menu.carried.as_ref().map(|item| item.count), Some(63));
+        });
+    }
+
+    #[test]
     fn a_quick_craft_drag_previews_each_slot_and_the_rest_in_hand() {
         with_menu(Kind::Inventory, |env, menu| {
             // 9 + 36 player slots: 9 is the first main inventory slot.
