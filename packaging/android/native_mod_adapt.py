@@ -577,6 +577,13 @@ MOVED_FILES = {
 def relocate_file(path, tree, source):
     """A `[[module]]`'s destination file when it moved: the file the module its old path names is in
     now (Horizon moved the game's files into area folders, keeping their module paths)."""
+    # Older shared-browser modules used a path relative to game/ rather than the workspace.
+    # horizon-mixins requires workspace-relative file paths, so rebase this sibling-crate path.
+    sibling_prefix = "../../horizon-client/src/"
+    if path.startswith(sibling_prefix):
+        normalized = "crates/horizon-client/src/" + path[len(sibling_prefix):]
+        print(f"native_mod_adapt: normalized sibling module path {path} -> {normalized}")
+        return normalized
     if (source / path).exists() or not path.endswith(".rs"):
         return path
     if path in MOVED_FILES and (source / MOVED_FILES[path]).exists():
@@ -1043,6 +1050,9 @@ def self_test():
         assert tree["horizon_client::game::browser"].file == (
             "crates/horizon-client/src/ha_launcher/browser.rs"
         )
+        assert relocate_file(
+            "../../horizon-client/src/ha_launcher/browser.rs", tree, root
+        ) == "crates/horizon-client/src/ha_launcher/browser.rs"
     print("native_mod_adapt: ok")
 
 
