@@ -12,16 +12,24 @@ if '"vcmenu"' in source:
     print("Voice Chat menu command is already present")
     raise SystemExit(0)
 
-old_import = """    ClientHost, ConfigKind, Corner, DrawContext, Flow, GuiDraw, Hooks, Identifier, KeyRegistration,
+old_imports = [
+    """    ClientHost, ConfigKind, Corner, DrawContext, Flow, Hooks, Identifier, KeyRegistration,
     Registrar, RegistrationContext, ServerboundPlayPacket,
-"""
-new_import = """    ClientHost, Command, CommandEvent, ConfigKind, Corner, DrawContext, Flow, GuiDraw, Hooks,
-    Identifier, KeyRegistration, Registrar, RegisterClientCommandsEvent, RegistrationContext,
+""",
+    """    ClientHost, ConfigKind, Corner, DrawContext, Flow, GuiDraw, Hooks, Identifier, KeyRegistration,
+    Registrar, RegistrationContext, ServerboundPlayPacket,
+""",
+]
+new_import = """    ClientHost, Command, CommandEvent, ConfigKind, Corner, DrawContext, Flow, Hooks, Identifier,
+    KeyRegistration, Registrar, RegisterClientCommandsEvent, RegistrationContext,
     ServerboundPlayPacket,
 """
-if old_import not in source:
+for old_import in old_imports:
+    if old_import in source:
+        source = source.replace(old_import, new_import, 1)
+        break
+else:
     raise SystemExit("Voice Chat hooks imports changed; refusing to patch an unexpected source version")
-source = source.replace(old_import, new_import, 1)
 
 needle = "    fn register_configs(\n"
 methods = """    // Touchscreen players have no physical V key. These commands let them open the
