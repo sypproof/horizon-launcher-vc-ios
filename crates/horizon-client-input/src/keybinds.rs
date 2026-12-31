@@ -807,6 +807,21 @@ mod tests {
         assert_eq!(named, Some("key.keyboard.enter"));
         assert_eq!(layout_key_name(w, &Key::Character("é".into())), None);
         assert_eq!(layout_key_name(w, &Key::Dead(Some('^'))), None);
+        // UIKit can expose a named key as a character when the USB adapter has
+        // no HID usage. The mod keybinding path must still get its mapping name.
+        let unidentified = PhysicalKey::Unidentified(NativeKeyCode::Unidentified);
+        assert_eq!(
+            layout_key_name(unidentified, &Key::Character("v".into())),
+            Some("key.keyboard.v")
+        );
+        assert_eq!(
+            layout_key_name(unidentified, &Key::Character("UIKeyInputUpArrow".into())),
+            Some("key.keyboard.up")
+        );
+        assert_eq!(
+            layout_key_name(unidentified, &Key::Character("UIKeyInputTab".into())),
+            Some("key.keyboard.tab")
+        );
         // Two keys vanilla doesn't name share a name but not a code.
         let a = PhysicalKey::Unidentified(NativeKeyCode::Windows(0x6a));
         let b = PhysicalKey::Unidentified(NativeKeyCode::Windows(0x6b));
