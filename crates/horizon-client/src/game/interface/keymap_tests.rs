@@ -114,6 +114,10 @@ fn unidentified_hid_keys_fall_back_to_ascii_and_named_keys() {
         (Key::Character("v".into()), KeyCode::KeyV),
         (Key::Character("V".into()), KeyCode::KeyV),
         (Key::Character("1".into()), KeyCode::Digit1),
+        (Key::Character("!".into()), KeyCode::Digit1),
+        (Key::Character(" ".into()), KeyCode::Space),
+        (Key::Character("UIKeyInputUpArrow".into()), KeyCode::ArrowUp),
+        (Key::Character("UIKeyInputTab".into()), KeyCode::Tab),
         (Key::Named(NamedKey::Enter), KeyCode::Enter),
     ] {
         let mut physical = PhysicalKey::Unidentified(NativeKeyCode::Unidentified);
