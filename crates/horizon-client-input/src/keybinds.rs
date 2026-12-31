@@ -351,6 +351,29 @@ pub fn layout_key_name(
     use winit::keyboard::{Key, PhysicalKey};
     match layout {
         Key::Character(text) => {
+            // UIKit can report navigation/control keys as special character strings
+            // when a USB adapter supplies no usable HID usage. Preserve those names
+            // for mod key mappings as well as vanilla's physical-key fallback.
+            let named = match text.as_str() {
+                "UIKeyInputUpArrow" => Some(KeyCode::ArrowUp),
+                "UIKeyInputDownArrow" => Some(KeyCode::ArrowDown),
+                "UIKeyInputLeftArrow" => Some(KeyCode::ArrowLeft),
+                "UIKeyInputRightArrow" => Some(KeyCode::ArrowRight),
+                "UIKeyInputHome" => Some(KeyCode::Home),
+                "UIKeyInputEnd" => Some(KeyCode::End),
+                "UIKeyInputPageUp" => Some(KeyCode::PageUp),
+                "UIKeyInputPageDown" => Some(KeyCode::PageDown),
+                "UIKeyInputTab" | "\\t" => Some(KeyCode::Tab),
+                "UIKeyInputEnter" | "\\r" | "\\n" => Some(KeyCode::Enter),
+                "UIKeyInputEscape" | "\\u{1b}" => Some(KeyCode::Escape),
+                "UIKeyInputBackspace" | "\\u{8}" => Some(KeyCode::Backspace),
+                "UIKeyInputDelete" | "\\u{7f}" => Some(KeyCode::Delete),
+                " " => Some(KeyCode::Space),
+                _ => None,
+            };
+            if let Some(code) = named {
+                return key_name(code);
+            }
             let mut chars = text.chars();
             let c = chars.next().filter(|c| c.is_ascii_alphanumeric())?;
             if chars.next().is_some() {
