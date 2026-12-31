@@ -262,7 +262,7 @@ impl Game<'_> {
         }
         #[cfg(target_os = "android")]
         {
-    
+
             let offer = &mut self.update_offer;
             if !offer.started {
                 offer.started = true;
@@ -317,7 +317,7 @@ impl Game<'_> {
                     Err(e) => Stage::Failed(e),
                 });
             }
-        
+
         }
     }
 
