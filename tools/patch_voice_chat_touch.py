@@ -369,3 +369,40 @@ mod ios_entity_audio_fallback_tests {
 """
 worker.write_text(source, encoding="utf-8")
 print("Added a tested non-spatial fallback for server-approved entity voice with missing player metadata")
+
+
+# Upstream tests used Text::plain(), which this Horizon fork intentionally does
+# not expose: Text components remain structured and unresolved. Test fallbacks.
+tests = Path("native-mods-build/voice_chat/src/engine/tests.rs")
+source = tests.read_text(encoding="utf-8")
+source = source.replace(
+    '    assert_eq!(invited.plain(), "Успешно пригласили Alex");',
+    '''    let TextContent::Translatable { fallback: Some(fallback), .. } = &invited.content else {
+        panic!("expected a localized invitation-success fallback");
+    };
+    assert_eq!(fallback, "Успешно пригласили %s");''',
+    1,
+)
+source = source.replace(
+    '''    assert_eq!(
+        invite.plain(),
+        "Alex пригласил вас в группу Builders. ПРИНЯТЬ"
+    );''',
+    '''    let TextContent::Translatable { fallback: Some(fallback), .. } = &invite.content else {
+        panic!("expected an invitation translation with a localized fallback");
+    };
+    assert_eq!(fallback, "%s пригласил вас в группу %s. %s");''',
+    1,
+)
+source = source.replace(
+    '    assert_eq!(tip.plain(), "Нажмите, чтобы принять приглашение");',
+    '''    let TextContent::Translatable { fallback: Some(fallback), .. } = &tip.content else {
+        panic!("expected a localized hover fallback");
+    };
+    assert_eq!(fallback, "Нажмите, чтобы принять приглашение");''',
+    1,
+)
+if ".plain()" in source:
+    raise SystemExit("Text::plain() compatibility patch did not replace every call")
+tests.write_text(source, encoding="utf-8")
+print("Adapted upstream text tests to Horizon's structured Text fallback API")
