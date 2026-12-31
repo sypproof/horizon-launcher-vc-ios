@@ -8,6 +8,8 @@ on:
       - ".github/workflows/ios.yml"
       - "tools/ios_native_sdk.py"
       - "tools/patch_voice_chat_touch.py"
+      - "third_party/winit/src/platform_impl/ios/view.rs"
+      - "third_party/winit/src/platform_impl/ios/hardware_keyboard.rs"
       - "crates/horizon-client/src/game/starling/input_mode.rs"
       - "crates/horizon-client/src/game/modding/native_key_mappings.rs"
       - "crates/horizon-client/src/game/interface/key_codes.rs"

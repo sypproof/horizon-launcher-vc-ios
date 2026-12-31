@@ -249,6 +249,9 @@ jobs:
       - name: Add touch access to the Voice Chat menu
         if: ${{ contains(inputs.catalog_mods, 'voice_chat@') }}
         run: python3 -u tools/patch_voice_chat_touch.py
+      - name: Test Voice Chat's incoming audio decoder
+        if: ${{ contains(inputs.catalog_mods, 'voice_chat@') }}
+        run: cargo test -p hmod-voice_chat
       # --keep-going: every crate that can be built is, so one run reports every error.
       - name: Build the game
         id: build
