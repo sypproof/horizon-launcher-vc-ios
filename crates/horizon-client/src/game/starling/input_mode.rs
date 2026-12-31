@@ -73,7 +73,7 @@ impl Game<'_> {
             // The event itself proves that a physical keyboard sent input. Do not
             // require GameController's device enumeration: USB keyboards behind an
             // iPhone adapter can deliver UIPress events without appearing as GCKeyboard.
-            WindowEvent::KeyboardInput { .. } => !self.touch_keyboard_asked()
+            WindowEvent::KeyboardInput { .. } => !self.touch_keyboard_asked(),
             // Only a pointer that is there: nothing else makes these on a phone.
             WindowEvent::CursorMoved { .. }
             | WindowEvent::MouseInput { .. }
