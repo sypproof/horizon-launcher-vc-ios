@@ -23,6 +23,11 @@ permissions:
   actions: read
   contents: read
 
+# A newer fix supersedes an older Voice Chat IPA build on this branch.
+concurrency:
+  group: voice-chat-ios-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   voice-chat:
     uses: ./.github/workflows/ios.yml
