@@ -473,12 +473,20 @@ def module_items(text):
 def module_tree(source):
     """Every module of the crates in CRATES, by its path (`horizon_client::game::native_hooks`)."""
     tree = {}
+    # Materialized modules can point at a sibling area with a legitimate `../` path.
+    # Store the resolved path relative to the workspace root; horizon-mixins rejects
+    # parent-directory segments in a module's file path.
+    source = pathlib.Path(source).resolve()
 
     def walk(file, path, owns_folder):
+        file = file.resolve()
         if path in tree or not file.is_file():
             return
         found, declared = module_items(file.read_text(encoding="utf-8", errors="replace"))
-        found.file = file.relative_to(source).as_posix()
+        try:
+            found.file = file.relative_to(source).as_posix()
+        except ValueError as error:
+            raise ValueError(f"module file escapes source root: {file}") from error
         tree[path] = found
         folder = file.parent if owns_folder else file.parent / file.stem
         for name, attribute in declared:
@@ -1016,5 +1024,30 @@ def main():
             print(f"native_mod_adapt: {source_file.parent.name}/{source_file.name} brought up to date")
 
 
+def self_test():
+    """A sibling module's parent-relative path becomes a safe workspace-relative file."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = pathlib.Path(directory)
+        src = root / "crates/horizon-client/src"
+        (src / "ha_launcher").mkdir(parents=True)
+        (src / "game").mkdir(parents=True)
+        (src / "lib.rs").write_text('#[path = "game.rs"] pub mod game;\n', encoding="utf-8")
+        (src / "game.rs").write_text(
+            '#[path = "../../horizon-client/src/ha_launcher/browser.rs"] pub mod browser;\n',
+            encoding="utf-8",
+        )
+        (src / "ha_launcher/browser.rs").write_text("pub fn open() {}\n", encoding="utf-8")
+        tree = module_tree(root)
+        assert tree["horizon_client::game::browser"].file == (
+            "crates/horizon-client/src/ha_launcher/browser.rs"
+        )
+    print("native_mod_adapt: ok")
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--self-test"]:
+        self_test()
+    else:
+        main()

@@ -9,6 +9,7 @@ on:
       - "tools/ios_native_mods.py"
       - "packaging/ios/native_stage.sh"
       - "packaging/android/native_build.sh"
+      - "packaging/android/native_mod_adapt.py"
       - "native-mods/**"
       - "crates/horizon-client-render/src/graphics.rs"
       - "crates/horizon-client/src/game/interface/inventory_input.rs"
