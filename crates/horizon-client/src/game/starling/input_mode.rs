@@ -70,9 +70,10 @@ impl Game<'_> {
     pub(super) fn ios_input(&mut self, event: &winit::event::WindowEvent) {
         use winit::event::WindowEvent;
         let keyboard_mouse = match event {
-            WindowEvent::KeyboardInput { .. } => {
-                !self.touch_keyboard_asked() && horizon_gamecontroller::keyboard_connected()
-            }
+            // The event itself proves that a physical keyboard sent input. Do not
+            // require GameController's device enumeration: USB keyboards behind an
+            // iPhone adapter can deliver UIPress events without appearing as GCKeyboard.
+            WindowEvent::KeyboardInput { .. } => !self.touch_keyboard_asked()
             // Only a pointer that is there: nothing else makes these on a phone.
             WindowEvent::CursorMoved { .. }
             | WindowEvent::MouseInput { .. }
