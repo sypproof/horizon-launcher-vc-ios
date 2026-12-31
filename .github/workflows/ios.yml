@@ -290,7 +290,7 @@ jobs:
           path: .local/ios-cache/minecraft
           key: ios-minecraft-${{ hashFiles('research-lock.json') }}
       - name: Prepare the game files and prove the phone lays them out the same
-        if: ${{ !cancelled() }}
+        if: ${{ success() }}
         run: |
           set -euo pipefail
           # A phone's file system is case-sensitive; this Mac's is not.
