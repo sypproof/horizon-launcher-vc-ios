@@ -293,3 +293,79 @@ if "fn append_decoded_frames(" not in source:
     print("Split decoded Opus packets into complete 20 ms mixer frames")
 else:
     print("Decoded Opus frame splitting already present")
+
+# The server only sends entity voice packets to eligible nearby listeners.
+# If Horizon has not exposed that sender's player entity in this tick's entity
+# snapshot, do not silently discard the voice: play it centered until a position
+# is available. When a position exists, retain normal distance/panning rules.
+source = worker.read_text(encoding="utf-8")
+if "fn entity_gains(" not in source:
+    helper = """fn entity_gains(
+    mode: SpatialMode,
+    listener: &crate::mix::Listener,
+    at: Option<[f64; 3]>,
+    distance: f32,
+) -> Option<[f32; 2]> {
+    match at {
+        Some(at) => spatial_gains(mode, listener, at, distance),
+        // The server has already decided this listener should receive the packet.
+        // Missing client entity metadata must not turn valid voice into silence.
+        None => Some([1.0, 1.0]),
+    }
+}
+
+"""
+    needle = "fn play_with_buffer(\n"
+    if needle not in source:
+        raise SystemExit("Could not find play_with_buffer for entity-audio fallback")
+    source = source.replace(needle, helper + needle, 1)
+    old = """        SoundKind::Entity { distance, .. } => {
+            let at = shared.players.lock().unwrap().get(&s.sender).copied();
+            at.and_then(|at| spatial_gains(mode, &listener, at, distance))
+        }"""
+    new = """        SoundKind::Entity { distance, .. } => {
+            let at = shared.players.lock().unwrap().get(&s.sender).copied();
+            entity_gains(mode, &listener, at, distance)
+        }"""
+    if old not in source:
+        raise SystemExit("Could not find entity spatial-gain branch")
+    source = source.replace(old, new, 1)
+if "mod ios_entity_audio_fallback_tests" not in source:
+    source += """
+
+#[cfg(test)]
+mod ios_entity_audio_fallback_tests {
+    use super::*;
+
+    #[test]
+    fn missing_player_entity_metadata_does_not_drop_server_voice() {
+        let listener = crate::mix::Listener::default();
+        assert_eq!(
+            entity_gains(SpatialMode::Normal, &listener, None, 48.0),
+            Some([1.0, 1.0])
+        );
+    }
+
+    #[test]
+    fn known_player_positions_still_obey_spatial_distance() {
+        let listener = crate::mix::Listener::default();
+        assert!(entity_gains(
+            SpatialMode::Normal,
+            &listener,
+            Some([10.0, 0.0, 0.0]),
+            48.0
+        ).is_some());
+        assert_eq!(
+            entity_gains(
+                SpatialMode::Normal,
+                &listener,
+                Some([100.0, 0.0, 0.0]),
+                48.0
+            ),
+            None
+        );
+    }
+}
+"""
+worker.write_text(source, encoding="utf-8")
+print("Added a tested non-spatial fallback for server-approved entity voice with missing player metadata")
