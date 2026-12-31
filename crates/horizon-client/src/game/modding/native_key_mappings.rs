@@ -49,7 +49,10 @@ impl Game<'_> {
         action: mod_api::KeyAction,
         modifiers: u32,
     ) {
-        if let Some(name) = key {
+        // Some iOS USB adapters provide a usable character but no recognized HID
+        // usage. Keep mod keybinds working from the layout character in that case;
+        // a recognized physical key always wins, preserving physical-position bindings.
+        if let Some(name) = key.or(layout_key) {
             let action = match action {
                 mod_api::KeyAction::Release => KeyAction::Release,
                 mod_api::KeyAction::Repeat => KeyAction::Repeat,
