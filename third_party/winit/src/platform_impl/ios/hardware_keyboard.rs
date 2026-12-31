@@ -205,6 +205,17 @@ pub(super) fn location(key: PhysicalKey) -> KeyLocation {
     }
 }
 
+/// The layout character UIKit reports without modifiers is the key name for bindings.
+/// `characters()` remains the text inserted into a focused field; use it only when UIKit
+/// provides no unmodified character.
+pub(super) fn mapping_text<'a>(characters: &'a str, unmodified: &'a str) -> &'a str {
+    if unmodified.is_empty() {
+        characters
+    } else {
+        unmodified
+    }
+}
+
 pub(super) fn logical_key(key: PhysicalKey, text: &str) -> Key {
     let named = match key {
         PhysicalKey::Code(KeyCode::Enter) => NamedKey::Enter,
@@ -257,6 +268,20 @@ pub(super) fn logical_key(key: PhysicalKey, text: &str) -> Key {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn key_mapping_prefers_unmodified_characters_but_keeps_text_fallback() {
+        assert_eq!(mapping_text("", "v"), "v");
+        assert_eq!(mapping_text("V", "v"), "v");
+        assert_eq!(mapping_text("v", ""), "v");
+        assert_eq!(
+            logical_key(
+                PhysicalKey::Unidentified(NativeKeyCode::Unidentified),
+                mapping_text("", "v"),
+            ),
+            Key::Character("v".into())
+        );
+    }
+
     #[test]
     fn navigation_keys_keep_actions_without_inserting_uikit_names() {
         for (usage, name, expected) in [

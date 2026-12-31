@@ -732,7 +732,13 @@ impl WinitView {
                 );
             }
             let text = unsafe { key.characters() }.to_string();
-            let logical_key = super::hardware_keyboard::logical_key(physical_key, &text);
+            let unmodified = unsafe { key.charactersIgnoringModifiers() }.to_string();
+            // Key bindings need the layout character without Shift/Option/Control. UIKit may
+            // return an empty `characters()` for a hardware key while still providing this value.
+            let mapping_text = super::hardware_keyboard::mapping_text(&text, &unmodified);
+            let logical_key = super::hardware_keyboard::logical_key(physical_key, mapping_text);
+            // Keep the actual modified characters for text input; only the logical key uses the
+            // unmodified value for key mapping.
             let event_text = if state == ElementState::Pressed {
                 super::hardware_keyboard::key_text(&logical_key, &text)
             } else {
