@@ -1,0 +1,22 @@
+name: iOS Voice Chat IPA
+run-name: iOS · Voice Chat 1.1.3 · ${{ github.sha }}
+
+on:
+  push:
+    branches: [shared-worlds-mods]
+    paths:
+      - .github/workflows/ios-voice-chat.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/ios.yml
+    with:
+      deliver: true
+      catalog_mods: voice_chat@1.1.3
+      artifact: horizon-pe-ios-voice-chat
+      retention: 7
+      simulator: false
