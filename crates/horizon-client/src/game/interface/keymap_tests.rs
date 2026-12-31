@@ -109,6 +109,20 @@ fn mapped_function_keys_keep_their_binding_names() {
 }
 
 #[test]
+fn unidentified_hid_keys_fall_back_to_ascii_and_named_keys() {
+    for (logical, expected) in [
+        (Key::Character("v".into()), KeyCode::KeyV),
+        (Key::Character("V".into()), KeyCode::KeyV),
+        (Key::Character("1".into()), KeyCode::Digit1),
+        (Key::Named(NamedKey::Enter), KeyCode::Enter),
+    ] {
+        let mut physical = PhysicalKey::Unidentified(NativeKeyCode::Unidentified);
+        follow_named_keymap(&logical, &mut physical);
+        assert_eq!(physical, PhysicalKey::Code(expected));
+    }
+}
+
+#[test]
 fn ordinary_layout_keys_and_existing_escape_caps_remaps_are_preserved() {
     for (logical, before, expected) in [
         (Key::Character("z".into()), KeyCode::KeyW, KeyCode::KeyW),
