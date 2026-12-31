@@ -260,7 +260,7 @@ impl Game<'_> {
         {
             self.update_offer.started = true;
         }
-        #[cfg(target_os = "android")]
+        #[cfg(not(target_os = "ios"))]
         {
 
             let offer = &mut self.update_offer;
