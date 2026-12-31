@@ -249,9 +249,22 @@ jobs:
       - name: Add touch access to the Voice Chat menu
         if: ${{ contains(inputs.catalog_mods, 'voice_chat@') }}
         run: python3 -u tools/patch_voice_chat_touch.py
-      - name: Test Voice Chat's incoming audio decoder
+      - name: Compile Voice Chat tests
         if: ${{ contains(inputs.catalog_mods, 'voice_chat@') }}
-        run: cargo test -p hmod-voice_chat
+        run: cargo test -p hmod-voice_chat --no-run
+      - name: Run Voice Chat tests with a bounded runtime
+        if: ${{ contains(inputs.catalog_mods, 'voice_chat@') }}
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          command = ["cargo", "test", "-p", "hmod-voice_chat", "--", "--test-threads=1", "--nocapture"]
+          try:
+              result = subprocess.run(command, timeout=180)
+          except subprocess.TimeoutExpired:
+              print("Voice Chat tests exceeded 180 seconds; see the last test name above.")
+              raise SystemExit(124)
+          raise SystemExit(result.returncode)
+          PY
       # --keep-going: every crate that can be built is, so one run reports every error.
       - name: Build the game
         id: build
