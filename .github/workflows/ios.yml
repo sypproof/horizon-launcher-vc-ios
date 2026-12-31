@@ -248,7 +248,7 @@ jobs:
             | tee "$RUNNER_TEMP/catalog-mods.json"
       - name: Add touch access to the Voice Chat menu
         if: ${{ contains(inputs.catalog_mods, 'voice_chat@') }}
-        run: python3 tools/patch_voice_chat_touch.py
+        run: python3 -u tools/patch_voice_chat_touch.py
       # --keep-going: every crate that can be built is, so one run reports every error.
       - name: Build the game
         id: build
