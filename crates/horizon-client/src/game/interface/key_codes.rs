@@ -2,6 +2,36 @@
 //! that decide which device or screen a key press goes to.
 use super::*;
 
+fn fallback_character_key(c: char) -> Option<KeyCode> {
+    Some(match c {
+        'a' | 'A' => KeyCode::KeyA, 'b' | 'B' => KeyCode::KeyB,
+        'c' | 'C' => KeyCode::KeyC, 'd' | 'D' => KeyCode::KeyD,
+        'e' | 'E' => KeyCode::KeyE, 'f' | 'F' => KeyCode::KeyF,
+        'g' | 'G' => KeyCode::KeyG, 'h' | 'H' => KeyCode::KeyH,
+        'i' | 'I' => KeyCode::KeyI, 'j' | 'J' => KeyCode::KeyJ,
+        'k' | 'K' => KeyCode::KeyK, 'l' | 'L' => KeyCode::KeyL,
+        'm' | 'M' => KeyCode::KeyM, 'n' | 'N' => KeyCode::KeyN,
+        'o' | 'O' => KeyCode::KeyO, 'p' | 'P' => KeyCode::KeyP,
+        'q' | 'Q' => KeyCode::KeyQ, 'r' | 'R' => KeyCode::KeyR,
+        's' | 'S' => KeyCode::KeyS, 't' | 'T' => KeyCode::KeyT,
+        'u' | 'U' => KeyCode::KeyU, 'v' | 'V' => KeyCode::KeyV,
+        'w' | 'W' => KeyCode::KeyW, 'x' | 'X' => KeyCode::KeyX,
+        'y' | 'Y' => KeyCode::KeyY, 'z' | 'Z' => KeyCode::KeyZ,
+        '0' | ')' => KeyCode::Digit0, '1' | '!' => KeyCode::Digit1,
+        '2' | '@' => KeyCode::Digit2, '3' | '#' => KeyCode::Digit3,
+        '4' | '$' => KeyCode::Digit4, '5' | '%' => KeyCode::Digit5,
+        '6' | '^' => KeyCode::Digit6, '7' | '&' => KeyCode::Digit7,
+        '8' | '*' => KeyCode::Digit8, '9' | '(' => KeyCode::Digit9,
+        '-' | '_' => KeyCode::Minus, '=' | '+' => KeyCode::Equal,
+        '[' | '{' => KeyCode::BracketLeft, ']' | '}' => KeyCode::BracketRight,
+        '\\' | '|' => KeyCode::Backslash, ';' | ':' => KeyCode::Semicolon,
+        '\'' | '"' => KeyCode::Quote, '`' | '~' => KeyCode::Backquote,
+        ',' | '<' => KeyCode::Comma, '.' | '>' => KeyCode::Period,
+        '/' | '?' => KeyCode::Slash,
+        _ => return None,
+    })
+}
+
 pub(super) fn follow_named_keymap(
     logical_key: &winit::keyboard::Key,
     physical_key: &mut PhysicalKey,
@@ -16,49 +46,35 @@ pub(super) fn follow_named_keymap(
         let fallback = match logical_key {
             Key::Character(text) => {
                 let mut chars = text.chars();
-                let Some(c) = chars.next() else { return };
-                if chars.next().is_some() || !c.is_ascii_alphanumeric() {
-                    return;
-                }
-                match c.to_ascii_lowercase() {
-                    'a' => KeyCode::KeyA, 'b' => KeyCode::KeyB, 'c' => KeyCode::KeyC,
-                    'd' => KeyCode::KeyD, 'e' => KeyCode::KeyE, 'f' => KeyCode::KeyF,
-                    'g' => KeyCode::KeyG, 'h' => KeyCode::KeyH, 'i' => KeyCode::KeyI,
-                    'j' => KeyCode::KeyJ, 'k' => KeyCode::KeyK, 'l' => KeyCode::KeyL,
-                    'm' => KeyCode::KeyM, 'n' => KeyCode::KeyN, 'o' => KeyCode::KeyO,
-                    'p' => KeyCode::KeyP, 'q' => KeyCode::KeyQ, 'r' => KeyCode::KeyR,
-                    's' => KeyCode::KeyS, 't' => KeyCode::KeyT, 'u' => KeyCode::KeyU,
-                    'v' => KeyCode::KeyV, 'w' => KeyCode::KeyW, 'x' => KeyCode::KeyX,
-                    'y' => KeyCode::KeyY, 'z' => KeyCode::KeyZ,
-                    '0' => KeyCode::Digit0, '1' => KeyCode::Digit1,
-                    '2' => KeyCode::Digit2, '3' => KeyCode::Digit3,
-                    '4' => KeyCode::Digit4, '5' => KeyCode::Digit5,
-                    '6' => KeyCode::Digit6, '7' => KeyCode::Digit7,
-                    '8' => KeyCode::Digit8, '9' => KeyCode::Digit9,
-                    _ => return,
+                match (chars.next(), chars.next()) {
+                    (Some(c), None) => fallback_character_key(c),
+                    _ => None,
                 }
             }
             Key::Named(named) => match named {
-                NamedKey::Enter => KeyCode::Enter,
-                NamedKey::Escape => KeyCode::Escape,
-                NamedKey::Backspace => KeyCode::Backspace,
-                NamedKey::Tab => KeyCode::Tab,
-                NamedKey::Space => KeyCode::Space,
-                NamedKey::ArrowLeft => KeyCode::ArrowLeft,
-                NamedKey::ArrowRight => KeyCode::ArrowRight,
-                NamedKey::ArrowUp => KeyCode::ArrowUp,
-                NamedKey::ArrowDown => KeyCode::ArrowDown,
-                NamedKey::Delete => KeyCode::Delete,
-                NamedKey::Home => KeyCode::Home,
-                NamedKey::End => KeyCode::End,
-                NamedKey::PageUp => KeyCode::PageUp,
-                NamedKey::PageDown => KeyCode::PageDown,
-                _ => return,
+                NamedKey::Enter => Some(KeyCode::Enter),
+                NamedKey::Escape => Some(KeyCode::Escape),
+                NamedKey::Backspace => Some(KeyCode::Backspace),
+                NamedKey::Tab => Some(KeyCode::Tab),
+                NamedKey::Space => Some(KeyCode::Space),
+                NamedKey::ArrowLeft => Some(KeyCode::ArrowLeft),
+                NamedKey::ArrowRight => Some(KeyCode::ArrowRight),
+                NamedKey::ArrowUp => Some(KeyCode::ArrowUp),
+                NamedKey::ArrowDown => Some(KeyCode::ArrowDown),
+                NamedKey::Delete => Some(KeyCode::Delete),
+                NamedKey::Insert => Some(KeyCode::Insert),
+                NamedKey::Home => Some(KeyCode::Home),
+                NamedKey::End => Some(KeyCode::End),
+                NamedKey::PageUp => Some(KeyCode::PageUp),
+                NamedKey::PageDown => Some(KeyCode::PageDown),
+                _ => None,
             },
-            _ => return,
+            _ => None,
         };
-        *physical_key = PhysicalKey::Code(fallback);
-        return;
+        if let Some(code) = fallback {
+            *physical_key = PhysicalKey::Code(code);
+            return;
+        }
     }
 
     if let Key::Named(named) = logical_key {
@@ -105,7 +121,6 @@ pub(super) fn follow_named_keymap(
         *physical_key = PhysicalKey::Code(code);
     }
 }
-
 /// The modifier `modifiers` stands for, as GLFW words it in the native mods'
 /// input hooks: `GLFW_MOD_SHIFT` 1, `GLFW_MOD_CONTROL` 2, `GLFW_MOD_ALT` 4,
 /// `GLFW_MOD_SUPER` 8 — the word a NeoForge listener reads off its event
