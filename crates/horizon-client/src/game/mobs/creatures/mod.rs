@@ -8012,12 +8012,12 @@ impl Game<'_> {
                         out,
                     );
                 }
-                if let Some((_, name)) = self
-                    .remote_player_names()
-                    .into_iter()
-                    .find(|(id, _)| *id == mob.id)
-                {
-                    self.player_ears_geometry(mob, &name, camera, alpha as f32, packed, out);
+                // The remote player list is shared by every player model. Building and
+                // scanning the whole list here made this N lookups of N names per frame
+                // (quadratic in the number of visible players). Resolve this player's name
+                // directly from the id-to-profile maps instead.
+                if let Some(name) = self.remote_player_name(mob.id) {
+                    self.player_ears_geometry(mob, name, camera, alpha as f32, packed, out);
                 }
                 self.player_elytra_geometry(mob, chest, camera, alpha as f32, packed, out);
                 self.shoulder_parrots_geometry(mob, camera, alpha as f32, packed, out);
