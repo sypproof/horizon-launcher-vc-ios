@@ -1578,7 +1578,7 @@ pub use preset::apply_preset;
 pub fn apply_mobile_defaults(tier: crate::system_stats::Tier, s: &mut crate::settings::Settings) {
     use crate::system_stats::Tier;
     let high = tier == Tier::High;
-    s.max_fps = 60;
+    s.max_fps = 260;
     s.render_distance = match tier {
         Tier::High => 10,
         Tier::Mid => 8,
