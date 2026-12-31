@@ -716,21 +716,6 @@ impl WinitView {
             handled = true;
             let usage = unsafe { key.keyCode() }.0 as usize;
             let physical_key = super::hardware_keyboard::physical_key(usage);
-            let flags = unsafe { key.modifierFlags() }.0;
-            let mut modifiers = ModifiersState::empty();
-            modifiers.set(ModifiersState::SHIFT, flags & (1 << 17) != 0);
-            modifiers.set(ModifiersState::CONTROL, flags & (1 << 18) != 0);
-            modifiers.set(ModifiersState::ALT, flags & (1 << 19) != 0);
-            modifiers.set(ModifiersState::SUPER, flags & (1 << 20) != 0);
-            if let Some(window) = self.window() {
-                app_state::handle_nonuser_event(
-                    MainThreadMarker::from(self),
-                    EventWrapper::StaticEvent(Event::WindowEvent {
-                        window_id: RootWindowId(window.id()),
-                        event: WindowEvent::ModifiersChanged(modifiers.into()),
-                    }),
-                );
-            }
             let text = unsafe { key.characters() }.to_string();
             let unmodified = unsafe { key.charactersIgnoringModifiers() }.to_string();
             // Key bindings need the layout character without Shift/Option/Control. UIKit may
@@ -761,6 +746,20 @@ impl WinitView {
                     .insert(usage, event.clone());
             } else {
                 self.ivars().held_keys.borrow_mut().remove(&usage);
+            }
+            // Derive modifier state after updating held_keys. UIKit can leave the
+            // released modifier in key.modifierFlags() for the release event itself.
+            let modifiers = super::hardware_keyboard::held_modifiers(
+                self.ivars().held_keys.borrow().keys().copied(),
+            );
+            if let Some(window) = self.window() {
+                app_state::handle_nonuser_event(
+                    MainThreadMarker::from(self),
+                    EventWrapper::StaticEvent(Event::WindowEvent {
+                        window_id: RootWindowId(window.id()),
+                        event: WindowEvent::ModifiersChanged(modifiers.into()),
+                    }),
+                );
             }
             self.emit_hardware_key(event);
         }
