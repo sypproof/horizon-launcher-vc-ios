@@ -16,7 +16,7 @@ pub(super) fn follow_named_keymap(
         let fallback = match logical_key {
             Key::Character(text) => {
                 let mut chars = text.chars();
-                let c = chars.next()?;
+                let Some(c) = chars.next() else { return };
                 if chars.next().is_some() || !c.is_ascii_alphanumeric() {
                     return;
                 }
