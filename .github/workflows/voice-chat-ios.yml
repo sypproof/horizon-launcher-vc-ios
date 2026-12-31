@@ -12,6 +12,7 @@ on:
       - "crates/horizon-client/src/game/modding/native_key_mappings.rs"
       - "crates/horizon-client/src/game/interface/key_codes.rs"
       - "crates/horizon-client/src/game/interface/keymap_tests.rs"
+      - "crates/horizon-client-input/src/keybinds.rs"
       - "crates/horizon-gamecontroller/src/voice.rs"
       - "packaging/ios/registry/index.json"
       - "crates/starling-catalog/**"
