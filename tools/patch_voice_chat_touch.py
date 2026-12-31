@@ -148,10 +148,10 @@ if "ios_audio_session: bool" not in source:
         self.session = None;
 """
     leave_replacement = """        self.stop_audio_tests();
-        #[cfg(target_os = "ios")]
-        self.stop_ios_audio_session();
         self.shared.connection.fetch_add(1, Ordering::Relaxed);
         self.session = None;
+        #[cfg(target_os = "ios")]
+        self.stop_ios_audio_session();
 """
     if leave not in source:
         raise SystemExit("Could not find the voice leave path")
