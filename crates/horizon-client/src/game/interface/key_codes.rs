@@ -7,6 +7,60 @@ pub(super) fn follow_named_keymap(
     physical_key: &mut PhysicalKey,
 ) {
     use winit::keyboard::{Key, NamedKey};
+
+    // Some iOS USB adapters deliver characters but no recognized HID usage. When the
+    // physical code is unavailable, recover a usable key code from the character so
+    // vanilla and mod key mappings still receive key presses. Never override a known
+    // physical key: that preserves physical-position bindings on alternate layouts.
+    if matches!(physical_key, PhysicalKey::Unidentified(_)) {
+        let fallback = match logical_key {
+            Key::Character(text) => {
+                let mut chars = text.chars();
+                let c = chars.next()?;
+                if chars.next().is_some() || !c.is_ascii_alphanumeric() {
+                    return;
+                }
+                match c.to_ascii_lowercase() {
+                    'a' => KeyCode::KeyA, 'b' => KeyCode::KeyB, 'c' => KeyCode::KeyC,
+                    'd' => KeyCode::KeyD, 'e' => KeyCode::KeyE, 'f' => KeyCode::KeyF,
+                    'g' => KeyCode::KeyG, 'h' => KeyCode::KeyH, 'i' => KeyCode::KeyI,
+                    'j' => KeyCode::KeyJ, 'k' => KeyCode::KeyK, 'l' => KeyCode::KeyL,
+                    'm' => KeyCode::KeyM, 'n' => KeyCode::KeyN, 'o' => KeyCode::KeyO,
+                    'p' => KeyCode::KeyP, 'q' => KeyCode::KeyQ, 'r' => KeyCode::KeyR,
+                    's' => KeyCode::KeyS, 't' => KeyCode::KeyT, 'u' => KeyCode::KeyU,
+                    'v' => KeyCode::KeyV, 'w' => KeyCode::KeyW, 'x' => KeyCode::KeyX,
+                    'y' => KeyCode::KeyY, 'z' => KeyCode::KeyZ,
+                    '0' => KeyCode::Digit0, '1' => KeyCode::Digit1,
+                    '2' => KeyCode::Digit2, '3' => KeyCode::Digit3,
+                    '4' => KeyCode::Digit4, '5' => KeyCode::Digit5,
+                    '6' => KeyCode::Digit6, '7' => KeyCode::Digit7,
+                    '8' => KeyCode::Digit8, '9' => KeyCode::Digit9,
+                    _ => return,
+                }
+            }
+            Key::Named(named) => match named {
+                NamedKey::Enter => KeyCode::Enter,
+                NamedKey::Escape => KeyCode::Escape,
+                NamedKey::Backspace => KeyCode::Backspace,
+                NamedKey::Tab => KeyCode::Tab,
+                NamedKey::Space => KeyCode::Space,
+                NamedKey::ArrowLeft => KeyCode::ArrowLeft,
+                NamedKey::ArrowRight => KeyCode::ArrowRight,
+                NamedKey::ArrowUp => KeyCode::ArrowUp,
+                NamedKey::ArrowDown => KeyCode::ArrowDown,
+                NamedKey::Delete => KeyCode::Delete,
+                NamedKey::Home => KeyCode::Home,
+                NamedKey::End => KeyCode::End,
+                NamedKey::PageUp => KeyCode::PageUp,
+                NamedKey::PageDown => KeyCode::PageDown,
+                _ => return,
+            },
+            _ => return,
+        };
+        *physical_key = PhysicalKey::Code(fallback);
+        return;
+    }
+
     if let Key::Named(named) = logical_key {
         let code = match named {
             NamedKey::Escape => KeyCode::Escape,
