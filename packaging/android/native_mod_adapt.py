@@ -574,6 +574,19 @@ MOVED_FILES = {
 }
 
 
+def normalize_module_file(path, mod):
+    """The mixin manifest stores workspace-relative paths; repair the old sibling-browser spelling."""
+    prefix = "../../horizon-client/src/"
+    if path.startswith(prefix):
+        normalized = "crates/horizon-client/src/" + path[len(prefix):]
+        print(f"native_mod_adapt: {mod}: normalized module file {path} -> {normalized}")
+        path = normalized
+    parts = pathlib.PurePosixPath(path).parts
+    if not path or path.startswith("/") or any(part in (".", "..") for part in parts):
+        raise SystemExit(f"native_mod_adapt: {mod}: unsafe module file path {path!r}")
+    return path
+
+
 def relocate_file(path, tree, source):
     """A `[[module]]`'s destination file when it moved: the file the module its old path names is in
     now (Horizon moved the game's files into area folders, keeping their module paths)."""
@@ -1016,6 +1029,13 @@ def main():
         )
         new = rebind(new, tree, hooks)
         new = fold(new, manifest.parent)
+        # Validate after every adaptation: no parent-relative file path may reach horizon-mixins.
+        new = re.sub(
+            r'^(\\s*file\\s*=\\s*")([^"]*)"',
+            lambda m, mod=manifest.parent.name: f'{m[1]}{normalize_module_file(m[2], mod)}"',
+            new,
+            flags=re.M,
+        )
         if new != old:
             manifest.write_text(new, encoding="utf-8")
             print(f"native_mod_adapt: {manifest.parent.name} pointed at where things went")
@@ -1052,6 +1072,9 @@ def self_test():
         )
         assert relocate_file(
             "../../horizon-client/src/ha_launcher/browser.rs", tree, root
+        ) == "crates/horizon-client/src/ha_launcher/browser.rs"
+        assert normalize_module_file(
+            "../../horizon-client/src/ha_launcher/browser.rs", "test"
         ) == "crates/horizon-client/src/ha_launcher/browser.rs"
     print("native_mod_adapt: ok")
 

@@ -52,7 +52,7 @@ echo "$commit" > "$work/source/.horizon-revision"
 # loses the conditional attribute that keeps horizon-mixins from looking under it. On iOS that
 # attribute also forbids unsafe code in the game crate, which a mod's own code may use.
 python3 - "$work/source" <<'EOF'
-import pathlib, re, shutil, sys
+import pathlib, sys
 root = pathlib.Path(sys.argv[1])
 manifest = root / "crates/horizon-android/Cargo.toml"
 line = 'path = "../horizon-client/src/android_lib.rs"'
@@ -68,17 +68,6 @@ if lines.count(attr) != 1:
     sys.exit(f"native_stage: {lib} no longer has: {attr}")
 lines.remove(attr)
 lib.write_text("\n".join(lines), encoding="utf-8")
-
-# The Android-only launcher browser is not part of the iOS app. Its parent-relative
-# module path is valid to Rust but rejected by horizon-mixins' workspace path parser.
-launcher_module = re.compile(
-    r'(?m)^\s*#\[cfg\(target_os = "android"\)\]\s*\n\s*pub mod ha_launcher;\s*\n?'
-)
-text, removed = launcher_module.subn("", lib.read_text(encoding="utf-8"))
-if removed != 1:
-    sys.exit(f"native_stage: {lib} expected one Android-only ha_launcher module declaration, found {removed}")
-lib.write_text(text, encoding="utf-8")
-shutil.rmtree(root / "crates/horizon-client/src/ha_launcher", ignore_errors=False)
 EOF
 
 # As native_build.sh, in its order. Horizon declares the game's modules in files its build script
