@@ -53,11 +53,11 @@ pub(super) fn follow_named_keymap(
                 "UIKeyInputEnd" => Some(KeyCode::End),
                 "UIKeyInputPageUp" => Some(KeyCode::PageUp),
                 "UIKeyInputPageDown" => Some(KeyCode::PageDown),
-                "UIKeyInputTab" | "\\t" => Some(KeyCode::Tab),
-                "UIKeyInputEnter" | "\\r" | "\\n" => Some(KeyCode::Enter),
-                "UIKeyInputEscape" | "\\u{1b}" => Some(KeyCode::Escape),
-                "UIKeyInputBackspace" | "\\u{8}" => Some(KeyCode::Backspace),
-                "UIKeyInputDelete" | "\\u{7f}" => Some(KeyCode::Delete),
+                "UIKeyInputTab" | "\t" => Some(KeyCode::Tab),
+                "UIKeyInputEnter" | "\r" | "\n" => Some(KeyCode::Enter),
+                "UIKeyInputEscape" | "\u{1b}" => Some(KeyCode::Escape),
+                "UIKeyInputBackspace" | "\u{8}" => Some(KeyCode::Backspace),
+                "UIKeyInputDelete" | "\u{7f}" => Some(KeyCode::Delete),
                 " " => Some(KeyCode::Space),
                 _ => {
                     let mut chars = text.chars();
