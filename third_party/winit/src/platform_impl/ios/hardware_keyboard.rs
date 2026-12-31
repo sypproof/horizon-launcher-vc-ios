@@ -1,5 +1,5 @@
 //! UIKit UIKeyboardHIDUsage values are USB HID keyboard usages, independent of keyboard layout.
-use crate::keyboard::{Key, KeyCode, KeyLocation, NamedKey, NativeKey, NativeKeyCode, PhysicalKey};
+use crate::keyboard::{Key, KeyCode, KeyLocation, ModifiersState, NamedKey, NativeKey, NativeKeyCode, PhysicalKey};
 
 /// UIKit may spell navigation keys as `UIKeyInputUpArrow` instead of a
 /// control character. Named keys carry actions, never character input.
@@ -174,6 +174,32 @@ pub(super) fn physical_key(usage: usize) -> PhysicalKey {
     })
 }
 
+/// The modifiers a physical keyboard is still holding after a UIKit press edge. UIKit's
+/// modifierFlags can describe the state before a modifier's release; the held HID usages
+/// describe the state after it. Use the latter so releasing Shift cannot latch inventory
+/// quick-move (or any other modifier-sensitive action).
+pub(super) fn held_modifiers(held: impl IntoIterator<Item = usize>) -> ModifiersState {
+    let mut modifiers = ModifiersState::empty();
+    for usage in held {
+        match physical_key(usage) {
+            PhysicalKey::Code(KeyCode::ShiftLeft | KeyCode::ShiftRight) => {
+                modifiers.set(ModifiersState::SHIFT, true);
+            }
+            PhysicalKey::Code(KeyCode::ControlLeft | KeyCode::ControlRight) => {
+                modifiers.set(ModifiersState::CONTROL, true);
+            }
+            PhysicalKey::Code(KeyCode::AltLeft | KeyCode::AltRight) => {
+                modifiers.set(ModifiersState::ALT, true);
+            }
+            PhysicalKey::Code(KeyCode::SuperLeft | KeyCode::SuperRight) => {
+                modifiers.set(ModifiersState::SUPER, true);
+            }
+            _ => {}
+        }
+    }
+    modifiers
+}
+
 pub(super) fn location(key: PhysicalKey) -> KeyLocation {
     match key {
         PhysicalKey::Code(
@@ -268,6 +294,18 @@ pub(super) fn logical_key(key: PhysicalKey, text: &str) -> Key {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn modifier_state_follows_keys_after_press_and_release() {
+        assert_eq!(held_modifiers([225]), ModifiersState::SHIFT);
+        assert_eq!(held_modifiers([225, 229]), ModifiersState::SHIFT);
+        assert_eq!(held_modifiers([229]), ModifiersState::SHIFT);
+        assert_eq!(
+            held_modifiers([224, 226, 227]),
+            ModifiersState::CONTROL | ModifiersState::ALT | ModifiersState::SUPER
+        );
+        assert_eq!(held_modifiers([]), ModifiersState::empty());
+    }
+
     #[test]
     fn key_mapping_prefers_unmodified_characters_but_keeps_text_fallback() {
         assert_eq!(mapping_text("", "v"), "v");
