@@ -44,11 +44,27 @@ pub(super) fn follow_named_keymap(
     // physical key: that preserves physical-position bindings on alternate layouts.
     if matches!(physical_key, PhysicalKey::Unidentified(_)) {
         let fallback = match logical_key {
-            Key::Character(text) => {
-                let mut chars = text.chars();
-                match (chars.next(), chars.next()) {
-                    (Some(c), None) => fallback_character_key(c),
-                    _ => None,
+            Key::Character(text) => match text.as_str() {
+                "UIKeyInputUpArrow" => Some(KeyCode::ArrowUp),
+                "UIKeyInputDownArrow" => Some(KeyCode::ArrowDown),
+                "UIKeyInputLeftArrow" => Some(KeyCode::ArrowLeft),
+                "UIKeyInputRightArrow" => Some(KeyCode::ArrowRight),
+                "UIKeyInputHome" => Some(KeyCode::Home),
+                "UIKeyInputEnd" => Some(KeyCode::End),
+                "UIKeyInputPageUp" => Some(KeyCode::PageUp),
+                "UIKeyInputPageDown" => Some(KeyCode::PageDown),
+                "UIKeyInputTab" | "\\t" => Some(KeyCode::Tab),
+                "UIKeyInputEnter" | "\\r" | "\\n" => Some(KeyCode::Enter),
+                "UIKeyInputEscape" | "\\u{1b}" => Some(KeyCode::Escape),
+                "UIKeyInputBackspace" | "\\u{8}" => Some(KeyCode::Backspace),
+                "UIKeyInputDelete" | "\\u{7f}" => Some(KeyCode::Delete),
+                " " => Some(KeyCode::Space),
+                _ => {
+                    let mut chars = text.chars();
+                    match (chars.next(), chars.next()) {
+                        (Some(c), None) => fallback_character_key(c),
+                        _ => None,
+                    }
                 }
             }
             Key::Named(named) => match named {
