@@ -9,6 +9,7 @@ on:
       - "tools/ios_native_sdk.py"
       - "tools/patch_voice_chat_touch.py"
       - "crates/horizon-client/src/game/starling/input_mode.rs"
+      - "crates/horizon-client/src/game/modding/native_key_mappings.rs"
       - "crates/horizon-gamecontroller/src/voice.rs"
       - "packaging/ios/registry/index.json"
       - "crates/starling-catalog/**"
