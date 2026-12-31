@@ -254,59 +254,70 @@ impl Game<'_> {
 
     /// Once at start (the check, in the background), then the download while it runs.
     pub(super) fn poll_update_offer(&mut self) {
-        let offer = &mut self.update_offer;
-        if !offer.started {
-            offer.started = true;
-            // An update installed, or one left: the APK goes.
-            let _ = std::fs::remove_dir_all(updates());
-            let test = std::env::var("STARLING_UPDATE_TEST")
-                .ok()
-                .filter(|v| !v.is_empty());
-            let (current, direct) = match (this_app(), test) {
-                (_, Some(pretend)) => (pretend, true),
-                (Some(app), None) => app,
-                _ => return,
-            };
-            offer.direct = direct;
-            let until = std::fs::read_to_string(later())
-                .ok()
-                .and_then(|t| t.trim().parse::<u64>().ok());
-            if until.is_some_and(|t| now() < t) {
+        // Horizon PE iOS builds are updated by the fork's GitHub Actions IPA,
+        // not by the upstream release prompt. Do not check or advertise 1.1.7 here.
+        #[cfg(target_os = "ios")]
+        {
+            self.update_offer.started = true;
+        }
+        #[cfg(target_os = "android")]
+        {
+    
+            let offer = &mut self.update_offer;
+            if !offer.started {
+                offer.started = true;
+                // An update installed, or one left: the APK goes.
+                let _ = std::fs::remove_dir_all(updates());
+                let test = std::env::var("STARLING_UPDATE_TEST")
+                    .ok()
+                    .filter(|v| !v.is_empty());
+                let (current, direct) = match (this_app(), test) {
+                    (_, Some(pretend)) => (pretend, true),
+                    (Some(app), None) => app,
+                    _ => return,
+                };
+                offer.direct = direct;
+                let until = std::fs::read_to_string(later())
+                    .ok()
+                    .and_then(|t| t.trim().parse::<u64>().ok());
+                if until.is_some_and(|t| now() < t) {
+                    return;
+                }
+                let shared = offer.shared.clone();
+                let _ = std::thread::Builder::new()
+                    .name("update check".into())
+                    .spawn(move || match check(&current) {
+                        Ok(release) => {
+                            if let Some(r) = &release {
+                                log::info!("Horizon: {NAME} {} is out (this is {current})", r.version);
+                            }
+                            shared
+                                .lock()
+                                .unwrap_or_else(PoisonError::into_inner)
+                                .release = release;
+                        }
+                        Err(e) => log::info!("Horizon: could not look for a newer {NAME}: {e}"),
+                    });
                 return;
             }
-            let shared = offer.shared.clone();
-            let _ = std::thread::Builder::new()
-                .name("update check".into())
-                .spawn(move || match check(&current) {
-                    Ok(release) => {
-                        if let Some(r) = &release {
-                            log::info!("Horizon: {NAME} {} is out (this is {current})", r.version);
-                        }
-                        shared
-                            .lock()
-                            .unwrap_or_else(PoisonError::into_inner)
-                            .release = release;
-                    }
-                    Err(e) => log::info!("Horizon: could not look for a newer {NAME}: {e}"),
+            let mut shared = offer.shared.lock().unwrap_or_else(PoisonError::into_inner);
+            if offer.stage.is_none()
+                && shared.release.is_some()
+                && !offer.cancel.load(Ordering::Relaxed)
+            {
+                offer.stage = Some(Stage::Ask);
+            }
+            if offer.stage == Some(Stage::Downloading)
+                && let Some(result) = shared.downloaded.take()
+            {
+                offer.stage = Some(match result {
+                    Ok(name) if install(&name) => Stage::Installing,
+                    // (Downloaded: Try again downloads it again, which is what can be done here.)
+                    Ok(_) => Stage::Failed(NO_INSTALLER.into()),
+                    Err(e) => Stage::Failed(e),
                 });
-            return;
-        }
-        let mut shared = offer.shared.lock().unwrap_or_else(PoisonError::into_inner);
-        if offer.stage.is_none()
-            && shared.release.is_some()
-            && !offer.cancel.load(Ordering::Relaxed)
-        {
-            offer.stage = Some(Stage::Ask);
-        }
-        if offer.stage == Some(Stage::Downloading)
-            && let Some(result) = shared.downloaded.take()
-        {
-            offer.stage = Some(match result {
-                Ok(name) if install(&name) => Stage::Installing,
-                // (Downloaded: Try again downloads it again, which is what can be done here.)
-                Ok(_) => Stage::Failed(NO_INSTALLER.into()),
-                Err(e) => Stage::Failed(e),
-            });
+            }
+        
         }
     }
 
