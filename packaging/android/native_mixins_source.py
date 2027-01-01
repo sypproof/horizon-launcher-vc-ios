@@ -55,12 +55,20 @@ def parent_paths(source: pathlib.Path) -> None:
                 continue
             if target in moves:
                 sys.exit(f"native_mixins_source: {target.relative_to(source)} is named twice")
-            if CHILD.search(target.read_text(encoding="utf-8")):
-                sys.exit(f"native_mixins_source: {target.relative_to(source)} names modules of its own")
+            # A module with its own children can move too when its conventional child folder
+            # moves beside it. This is needed for the shared iOS browser module: browser.rs
+            # declares browser/*.rs and browser/horizon/*.rs.
+            has_children = bool(CHILD.search(target.read_text(encoding="utf-8")))
+            child_folder = target.with_suffix("")
             new = file.parent / target.name
-            if new.exists():
+            new_children = new.with_suffix("")
+            if has_children and not child_folder.is_dir():
+                sys.exit(f"native_mixins_source: {target.relative_to(source)} names modules of its own")
+            if new.exists() or (has_children and new_children.exists()):
                 sys.exit(f"native_mixins_source: {new.relative_to(source)} is taken")
             moves[target] = new
+            if has_children:
+                moves[child_folder] = new_children
             edits.append((file, i, f'{m.group(1)}#[path = "{target.name}"]'))
     for target, new in moves.items():
         target.rename(new)
