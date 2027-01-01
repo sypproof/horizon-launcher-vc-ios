@@ -73,11 +73,11 @@ lib.write_text("\n".join(lines), encoding="utf-8")
 # has paths outside the staged crate root, which horizon-mixins correctly rejects.
 # Remove only this Android-gated declaration and folder from the temporary copy.
 launcher = '#[cfg(target_os = "android")]\\npub mod ha_launcher;'
-lines = lib.read_text(encoding="utf-8").split("\\n")
+lines = lib.read_text(encoding="utf-8").split("\n")
 if lines.count(launcher) != 1:
     sys.exit(f"native_stage: {lib} no longer has the Android ha_launcher declaration")
 lines.remove(launcher)
-lib.write_text("\\n".join(lines), encoding="utf-8")
+lib.write_text("\n".join(lines), encoding="utf-8")
 import shutil
 shutil.rmtree(root / "crates/horizon-client/src/ha_launcher", ignore_errors=False)
 EOF
