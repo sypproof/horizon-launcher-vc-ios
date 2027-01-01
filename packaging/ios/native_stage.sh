@@ -78,11 +78,6 @@ for decl in ("pub mod android;", "pub mod ha_launcher;"):
         sys.exit(f"native_stage: {lib} no longer has exactly one {decl} declaration")
     lines = [line for line in lines if line.strip() != decl]
 lib.write_text("\n".join(lines) + "\n", encoding="utf-8")
-import shutil
-# The launcher is Android-only and its module root is removed from lib.rs above.
-# horizon-mixins scans source files even when their module is cfg-gated away, so
-# leave this unused Android tree out of the iOS planning copy entirely.
-shutil.rmtree(root / "crates/horizon-client/src/ha_launcher", ignore_errors=False)
 EOF
 
 # As native_build.sh, in its order. Horizon declares the game's modules in files its build script
@@ -93,6 +88,13 @@ cargo fetch --locked --manifest-path "$work/source/Cargo.toml" > /dev/null
 CARGO_TARGET_DIR=$cache/materialize-target cargo run --quiet --locked --offline \
   --manifest-path "$work/source/Cargo.toml" -p horizon-mod-api-gen --bin horizon-materialize \
   -- "$work/source"
+# Materialization recreates generated module files. Remove the Android-only launcher
+# afterwards so horizon-mixins cannot scan its parent-relative #[path] declarations.
+python3 - "$work/source" <<'EOF'
+import pathlib, shutil, sys
+root = pathlib.Path(sys.argv[1])
+shutil.rmtree(root / "crates/horizon-client/src/ha_launcher", ignore_errors=False)
+EOF
 # What horizon-mixins refuses in the fork's source, made readable in this copy: modules named
 # through a parent folder move next to their module, and the prebuilt game's `#[replaceable]`
 # markers go (Starling's native_mixins_source.py).
