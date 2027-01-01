@@ -1,5 +1,6 @@
-name: Horizon PE iOS reference-mods build
-# Rebuild after the native staging fix, including nested-module relocation.
+name: Horizon PE iOS Voice Chat build
+# Keep the known-working catalog Voice Chat 1.1.3 while building the current
+# launcher source, including the inventory and iOS keyboard fixes.
 
 on:
   push:
@@ -7,16 +8,15 @@ on:
     paths:
       - ".github/workflows/voice-chat-ios.yml"
       - ".github/workflows/ios.yml"
-      - "tools/ios_native_mods.py"
-      - "packaging/ios/native_stage.sh"
-      - "packaging/android/native_build.sh"
-      - "packaging/android/native_mod_adapt.py"
-      - "packaging/android/native_mixins_source.py"
-      - "native-mods/**"
-      - "crates/horizon-client-render/src/graphics.rs"
       - "crates/horizon-client/src/game/interface/inventory_input.rs"
+      - "crates/horizon-client/src/game/interface/**"
       - "third_party/winit/src/platform_impl/ios/hardware_keyboard.rs"
       - "third_party/winit/src/platform_impl/ios/view.rs"
+      - "crates/horizon-gamecontroller/src/voice.rs"
+      - "crates/starling-catalog/**"
+      - "tools/ios_native_sdk.py"
+      - "tools/patch_voice_chat_touch.py"
+      - "packaging/ios/registry/index.json"
   workflow_dispatch:
 
 permissions:
@@ -24,16 +24,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: horizon-pe-ios-reference-mods-${{ github.ref }}
+  group: horizon-pe-ios-voice-chat-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  reference-mods:
+  voice-chat:
     uses: ./.github/workflows/ios.yml
     with:
       deliver: true
-      mods: >-
-        accurate_placement anchor_optimizer appleskin armor_status baritone_lite barrel_roll biomecompass block_place_particles connected_textures coords_hud crystal_optimizer day_clock dynamiclights e4mc_lite enchantmenthints entity_culling explosive_enhancement fair_freecam flow_moves freelook goodplace item_physic_lite jade jei key_overlay litematica_lite meteor_lite minimap particular punchy rightharvest shulker_peek smartf3 sounds_lite status_effect_hud subtle_effects tidal_port treefall veinminer viahorizon voicechat wakes_lite wakes_port waymap wrench zoom
-      artifact: horizon-pe-ios-reference-mods
+      catalog_mods: voice_chat@1.1.3
+      artifact: horizon-pe-ios-voice-chat
       retention: 30
       simulator: false
