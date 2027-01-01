@@ -1,4 +1,5 @@
 name: Horizon PE iOS reference-mods build
+# Rebuild after the iOS staging fix: Android-only module roots are excluded before mixin planning.
 
 on:
   push:
