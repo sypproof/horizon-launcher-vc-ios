@@ -191,7 +191,7 @@ jobs:
   ipa:
     # After native staging and catalog preflight when either is requested.
     needs: [stage, catalog-preflight]
-    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && (needs.catalog-preflight.result == 'success' || needs.catalog-preflight.result == 'skipped') }}
+    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && (needs.catalog-preflight.result == 'success' || needs.catalog-preflight.result == 'skipped') && (needs.lint.result == 'success' || needs.lint.result == 'skipped') }}
     # Intel hosts can cross-compile the arm64 iOS target; try this pool after repeated ARM runner allocation failures.
     # Use the newer Intel pool; it has been acquiring runners while older macOS pools are constrained.
     runs-on: macos-26-intel
@@ -277,7 +277,7 @@ jobs:
           export HORIZON_IOS_BUILD_COMMIT="$GITHUB_SHA"
           cargo build --release --keep-going --target "$IOS_TARGET" -p horizon-ios-game
       - name: Keep the lockfile the build resolved
-        if: ${{ always() && !inputs.mods && !inputs.catalog_mods }}
+        if: ${{ always() && !inputs.mods }}
         run: |
           if ! git diff --quiet -- Cargo.lock; then
             echo '::warning::Cargo.lock changed in this build: commit the artifact cargo-lock'
