@@ -190,7 +190,7 @@ jobs:
 
   ipa:
     # After native staging and catalog preflight when either is requested.
-    needs: [stage, catalog-preflight]
+    needs: [stage, catalog-preflight, lint]
     if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && (needs.catalog-preflight.result == 'success' || needs.catalog-preflight.result == 'skipped') && (needs.lint.result == 'success' || needs.lint.result == 'skipped') }}
     # Intel hosts can cross-compile the arm64 iOS target; try this pool after repeated ARM runner allocation failures.
     # Use the newer Intel pool; it has been acquiring runners while older macOS pools are constrained.
