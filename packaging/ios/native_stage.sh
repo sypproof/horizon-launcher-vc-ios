@@ -79,7 +79,6 @@ for decl in ("pub mod android;", "pub mod ha_launcher;"):
     lines = [line for line in lines if line.strip() != decl]
 lib.write_text("\n".join(lines) + "\n", encoding="utf-8")
 import shutil
-shutil.rmtree(root / "crates/horizon-client/src/ha_launcher", ignore_errors=False)
 EOF
 
 # As native_build.sh, in its order. Horizon declares the game's modules in files its build script
