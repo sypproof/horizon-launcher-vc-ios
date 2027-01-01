@@ -69,13 +69,14 @@ if lines.count(attr) != 1:
 lines.remove(attr)
 lib.write_text("\n".join(lines), encoding="utf-8")
 
-# ha_launcher belongs to the Android app, not the iOS game. Remove its
-# Android-gated declaration and source folder from this temporary staging copy.
+# android and ha_launcher belong to the Android app, not the iOS game.
+# android.rs itself references ha_launcher, so remove both roots from this
+# temporary planning copy before horizon-mixins walks the module tree.
 lines = lib.read_text(encoding="utf-8").splitlines()
-decl = "pub mod ha_launcher;"
-if sum(line.strip() == decl for line in lines) != 1:
-    sys.exit(f"native_stage: {lib} no longer has exactly one ha_launcher declaration")
-lines = [line for line in lines if line.strip() != decl]
+for decl in ("pub mod android;", "pub mod ha_launcher;"):
+    if sum(line.strip() == decl for line in lines) != 1:
+        sys.exit(f"native_stage: {lib} no longer has exactly one {decl} declaration")
+    lines = [line for line in lines if line.strip() != decl]
 lib.write_text("\n".join(lines) + "\n", encoding="utf-8")
 import shutil
 shutil.rmtree(root / "crates/horizon-client/src/ha_launcher", ignore_errors=False)
