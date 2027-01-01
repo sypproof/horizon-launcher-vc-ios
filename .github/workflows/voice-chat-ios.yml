@@ -1,5 +1,5 @@
 name: Horizon PE iOS reference-mods build
-# Rebuild after the iOS staging fix: Android-only module roots are excluded before mixin planning.
+# Rebuild after the native staging fix, including nested-module relocation.
 
 on:
   push:
@@ -11,6 +11,7 @@ on:
       - "packaging/ios/native_stage.sh"
       - "packaging/android/native_build.sh"
       - "packaging/android/native_mod_adapt.py"
+      - "packaging/android/native_mixins_source.py"
       - "native-mods/**"
       - "crates/horizon-client-render/src/graphics.rs"
       - "crates/horizon-client/src/game/interface/inventory_input.rs"
