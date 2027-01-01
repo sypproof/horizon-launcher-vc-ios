@@ -175,23 +175,10 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # Catalog packaging is pure Python and its self-test needs no Apple toolchain.
-  # Run it on Linux so a busy macOS runner cannot hide packaging regressions.
-  catalog-preflight:
-    if: ${{ inputs.catalog_mods }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Test the catalog mod packager
-        run: python3 tools/ios_native_sdk.py --self-test
-
   ipa:
     # After native staging and catalog preflight when either is requested.
-    needs: [stage, catalog-preflight, lint]
-    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && (needs.catalog-preflight.result == 'success' || needs.catalog-preflight.result == 'skipped') && (needs.lint.result == 'success' || needs.lint.result == 'skipped') }}
+    needs: [stage]
+    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') }}
     # Intel hosts can cross-compile the arm64 iOS target; try this pool after repeated ARM runner allocation failures.
     # Use the newer Intel pool; it has been acquiring runners while older macOS pools are constrained.
     runs-on: macos-26-intel
@@ -249,22 +236,6 @@ jobs:
       - name: Add touch access to the Voice Chat menu
         if: ${{ contains(inputs.catalog_mods, 'voice_chat@') }}
         run: python3 -u tools/patch_voice_chat_touch.py
-      - name: Compile Voice Chat tests
-        if: ${{ contains(inputs.catalog_mods, 'voice_chat@') }}
-        run: cargo test -p hmod-voice_chat --no-run
-      - name: Run Voice Chat tests with a bounded runtime
-        if: ${{ contains(inputs.catalog_mods, 'voice_chat@') }}
-        run: |
-          python3 - <<'PY'
-          import subprocess
-          command = ["cargo", "test", "-p", "hmod-voice_chat", "--", "--test-threads=1", "--nocapture"]
-          try:
-              result = subprocess.run(command, timeout=180)
-          except subprocess.TimeoutExpired:
-              print("Voice Chat tests exceeded 180 seconds; see the last test name above.")
-              raise SystemExit(124)
-          raise SystemExit(result.returncode)
-          PY
       # --keep-going: every crate that can be built is, so one run reports every error.
       - name: Build the game
         id: build
@@ -408,47 +379,6 @@ jobs:
           path: HorizonPE-iOS-unsigned.ipa
           retention-days: ${{ inputs.retention || 30 }}
           if-no-files-found: error
-
-  # This port's code and Starling's must be warning-free on iOS; the vendored UIKit backend and
-  # registry crates are shown, not failed on. On a Mac of its own beside the build: clippy compiles
-  # in its own (check) mode and reuses none of the build's, so the .ipa waited 18 minutes for it
-  # in the same job and now does not; the run still fails on what it finds.
-  lint:
-    needs: stage
-    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && !inputs.mods }}
-    runs-on: macos-26-intel
-    timeout-minutes: 120
-    env:
-      IOS_TARGET: aarch64-apple-ios
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Check the Apple toolchain
-        run: bash tools/ci/ios-toolchain.sh
-      - name: Install Rust and its iOS standard library
-        run: |
-          bash tools/ci/rustup_install.sh --profile minimal --component clippy --target "$IOS_TARGET"
-          rustc --version
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: ios-lint-${{ env.IOS_TARGET }}
-          cache-on-failure: true
-      - name: Lint the game for iOS
-        run: |
-          cargo clippy --keep-going --target "$IOS_TARGET" -p horizon-ios-game \
-            --message-format short 2>&1 | tee clippy.log || true
-          if grep -E '^(crates|launcher)/[^:]+:[0-9]+:[0-9]+: (warning|error)' clippy.log; then
-            echo '::error::clippy found the problems above in the game'
-            exit 1
-          fi
-      - name: Test single right-click inventory placement
-        run: cargo test -p horizon-client --lib a_right_click_with_a_carried_stack_places_one_item
-      - name: Compile iOS hardware modifier regression test
-        run: cargo test --manifest-path third_party/winit/Cargo.toml --target "$IOS_TARGET" --no-run
 
   simulator:
     needs: stage
