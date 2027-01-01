@@ -315,6 +315,7 @@ jobs:
       - name: Bundle it
         env:
           OLDER_MODS: ${{ inputs.older_mods }}
+          HOMEBREW_NO_SANDBOX: "1"
         run: |
           set -euo pipefail
           command -v xcodegen >/dev/null || brew install xcodegen
