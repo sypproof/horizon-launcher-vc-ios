@@ -14,7 +14,7 @@ run-name: iOS · ${{ inputs.mods && format('native mods {0} · ', inputs.mods) |
 # this one with them, and names the .ipa's artifact.
 on:
   push:
-    branches: [main, shared-worlds-mods]
+    branches: [main]
   workflow_dispatch:
     inputs:
       deliver:
