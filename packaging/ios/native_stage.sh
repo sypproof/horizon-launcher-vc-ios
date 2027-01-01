@@ -68,6 +68,18 @@ if lines.count(attr) != 1:
     sys.exit(f"native_stage: {lib} no longer has: {attr}")
 lines.remove(attr)
 lib.write_text("\n".join(lines), encoding="utf-8")
+
+# ha_launcher belongs to the Android app, not the iOS game. Its browser module
+# has paths outside the staged crate root, which horizon-mixins correctly rejects.
+# Remove only this Android-gated declaration and folder from the temporary copy.
+launcher = '#[cfg(target_os = "android")]\\npub mod ha_launcher;'
+lines = lib.read_text(encoding="utf-8").split("\\n")
+if lines.count(launcher) != 1:
+    sys.exit(f"native_stage: {lib} no longer has the Android ha_launcher declaration")
+lines.remove(launcher)
+lib.write_text("\\n".join(lines), encoding="utf-8")
+import shutil
+shutil.rmtree(root / "crates/horizon-client/src/ha_launcher", ignore_errors=False)
 EOF
 
 # As native_build.sh, in its order. Horizon declares the game's modules in files its build script
