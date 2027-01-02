@@ -579,12 +579,22 @@ def content(index: Path, report: Path) -> None:
 def add(index: Path, out: Path, wanted: list[str]) -> None:
     asked = []
     for item in wanted:
-        mod_id, _, version = item.partition("@")
-        if not ID.fullmatch(mod_id) or not VERSION.fullmatch(version):
-            sys.exit(f"ios_native_sdk: {item!r} is not id@version")
+        if item.startswith("file:"):
+            package = Path(item[5:]).resolve()
+            try:
+                p = plan(members(package.read_bytes()))
+            except (OSError, Refused) as why:
+                sys.exit(f"ios_native_sdk: local package {package}: {why}")
+            mod_id, version = p["id"], p["version"]
+            local = str(package)
+        else:
+            mod_id, _, version = item.partition("@")
+            if not ID.fullmatch(mod_id) or not VERSION.fullmatch(version):
+                sys.exit(f"ios_native_sdk: {item!r} is not id@version or file:PACKAGE.hmod")
+            local = None
         if mod_id in (a[0] for a in asked):
             sys.exit(f"ios_native_sdk: {mod_id} is named twice")
-        asked.append((mod_id, version))
+        asked.append((mod_id, version, local))
     if not asked:
         sys.exit("ios_native_sdk: no mod named")
     folder = ROOT / MODS_DIR
@@ -594,21 +604,25 @@ def add(index: Path, out: Path, wanted: list[str]) -> None:
         shutil.rmtree(out)
     plans = []
     fallback_index = ROOT / "packaging" / "ios" / "registry" / "index.json"
-    for mod_id, version in sorted(asked):
+    for mod_id, version, local in sorted(asked):
         try:
-            try:
-                entry = find(index, mod_id, version)
-            except Refused:
-                # A pinned package may be newer than the upstream index snapshot this runner fetched.
-                # Only use the port's checked-in index as a fallback for that exact id and version.
-                if index.resolve() == fallback_index.resolve():
-                    raise
-                entry = find(fallback_index, mod_id, version)
-            files = members(fetch(entry))
-            p = plan(files)
+            if local is not None:
+                files = members(Path(local).read_bytes())
+                p = plan(files)
+            else:
+                try:
+                    entry = find(index, mod_id, version)
+                except Refused:
+                    # A pinned package may be newer than the upstream index snapshot this runner fetched.
+                    # Only use the port's checked-in index as a fallback for that exact id and version.
+                    if index.resolve() == fallback_index.resolve():
+                        raise
+                    entry = find(fallback_index, mod_id, version)
+                files = members(fetch(entry))
+                p = plan(files)
             if (p["id"], p["version"]) != (mod_id, version):
                 raise Refused(f"{mod_id} {version}: the package says it is {p['id']} {p['version']}")
-        except Refused as why:
+        except (OSError, Refused) as why:
             sys.exit(f"ios_native_sdk: {why}")
         # The package as it came, for the app: the engine reads a built mod's manifest and content.
         for name, data in files.items():
