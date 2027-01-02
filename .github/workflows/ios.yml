@@ -14,7 +14,7 @@ run-name: iOS · ${{ inputs.mods && format('native mods {0} · ', inputs.mods) |
 # this one with them, and names the .ipa's artifact.
 on:
   push:
-    branches: [main]
+    branches: [main, shared-worlds-mods]
   workflow_dispatch:
     inputs:
       deliver:
@@ -455,7 +455,7 @@ jobs:
   simulator:
     needs: stage
     # Not for the mod builds service's builds (mod-build.yml), which a player waits on.
-    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && (inputs.simulator || !inputs.artifact) }}
+    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && inputs.simulator }}
     runs-on: macos-26
     timeout-minutes: 180
     env:
