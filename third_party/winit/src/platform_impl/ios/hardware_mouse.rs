@@ -55,6 +55,33 @@ pub(super) struct Mouse {
     placed: Cell<bool>,
 }
 
+
+/// Whether a GameController button needs its own window event. On iPad, UIKit
+/// already forwards the system pointer's primary click as an indirect touch;
+/// secondary and middle clicks have no equivalent UIKit touch event.
+fn forwards_button(button: MouseButton, captured: bool, own_pointer: bool) -> bool {
+    captured || own_pointer || button != MouseButton::Left
+}
+
+#[cfg(test)]
+mod tests {
+    use super::forwards_button;
+    use crate::event::MouseButton;
+
+    #[test]
+    fn ipad_system_pointer_forwards_secondary_and_middle_buttons() {
+        assert!(forwards_button(MouseButton::Right, false, false));
+        assert!(forwards_button(MouseButton::Middle, false, false));
+    }
+
+    #[test]
+    fn ipad_system_pointer_does_not_duplicate_primary_indirect_touch() {
+        assert!(!forwards_button(MouseButton::Left, false, false));
+        assert!(forwards_button(MouseButton::Left, true, false));
+        assert!(forwards_button(MouseButton::Left, false, true));
+    }
+}
+
 fn device(event: DeviceEvent) {
     app_state::handle_nonuser_event(MainThreadMarker::new().unwrap(),
         EventWrapper::StaticEvent(Event::DeviceEvent { device_id: DEVICE_ID, event }));
@@ -165,7 +192,14 @@ impl Mouse {
                             move |_: &AnyObject, _: f32, down: objc2::runtime::Bool| {
                                 device(DeviceEvent::Button { button: match button { MouseButton::Left => 0, MouseButton::Right => 1, _ => 2 },
                                     state: if down.as_bool() { ElementState::Pressed } else { ElementState::Released } });
-                                if captured.get() || own.get() {
+                                // iPadOS delivers the primary pointer click through
+                                // UITouch::IndirectPointer in view.rs. GameController is
+                                // still the source of secondary and middle mouse buttons,
+                                // even when the system (rather than this view) owns the
+                                // visible pointer. Do not gate those buttons on pointer
+                                // capture: doing so turns a physical right-click into no
+                                // inventory event while a menu is open.
+                                if forwards_button(button, captured.get(), own.get()) {
                                     send(
                                         window,
                                         WindowEvent::MouseInput {
