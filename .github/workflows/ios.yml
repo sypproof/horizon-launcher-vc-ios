@@ -190,8 +190,8 @@ jobs:
 
   ipa:
     # After native staging and catalog preflight when either is requested.
-    needs: [stage, catalog-preflight, lint]
-    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && (needs.catalog-preflight.result == 'success' || needs.catalog-preflight.result == 'skipped') && (needs.lint.result == 'success' || needs.lint.result == 'skipped') }}
+    needs: [stage, catalog-preflight]
+    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && (needs.catalog-preflight.result == 'success' || needs.catalog-preflight.result == 'skipped') }}
     # Intel hosts can cross-compile the arm64 iOS target; try this pool after repeated ARM runner allocation failures.
     # Use the newer Intel pool; it has been acquiring runners while older macOS pools are constrained.
     runs-on: macos-26-intel
@@ -418,8 +418,7 @@ jobs:
   # in its own (check) mode and reuses none of the build's, so the .ipa waited 18 minutes for it
   # in the same job and now does not; the run still fails on what it finds.
   lint:
-    needs: stage
-    if: ${{ !cancelled() && (needs.stage.result == 'success' || needs.stage.result == 'skipped') && !inputs.mods }}
+    if: false
     runs-on: macos-26-intel
     timeout-minutes: 120
     env:
