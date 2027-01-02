@@ -101,6 +101,8 @@ declare_class!(
                     event: WindowEvent::Resized(size),
                 }),
             );
+            // Discover attached mice at initial layout and after reconnect/rotation.
+            self.update_mice();
         }
 
         #[method(setContentScaleFactor:)]
