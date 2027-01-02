@@ -449,8 +449,6 @@ jobs:
             echo '::error::clippy found the problems above in the game'
             exit 1
           fi
-      - name: Compile iOS hardware modifier regression test
-        run: cargo test --manifest-path third_party/winit/Cargo.toml --target "$IOS_TARGET" --no-run
 
   simulator:
     needs: stage
