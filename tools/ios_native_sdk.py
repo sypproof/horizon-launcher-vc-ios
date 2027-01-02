@@ -585,8 +585,24 @@ def add(index: Path, out: Path, wanted: list[str]) -> None:
         if mod_id in (a[0] for a in asked):
             sys.exit(f"ios_native_sdk: {mod_id} is named twice")
         asked.append((mod_id, version))
+    # Packages under built-in-mods/ are always compiled into this app, even when no
+    # catalog mods were requested. iOS cannot load native code that was not shipped in the app.
+    local_packages: dict[str, tuple[str, dict[str, bytes], dict]] = {}
+    builtin_dir = ROOT / "built-in-mods"
+    for archive in sorted(builtin_dir.glob("*.hmod")) if builtin_dir.is_dir() else ():
+        try:
+            files = members(archive.read_bytes())
+            p = plan(files)
+            if p["id"] in local_packages:
+                raise Refused(f"{p['id']}: duplicate built-in package")
+            if any(mod_id == p["id"] for mod_id, _ in asked):
+                raise Refused(f"{p['id']}: requested both as a catalog mod and a built-in")
+            local_packages[p["id"]] = (p["version"], files, p)
+        except (OSError, Refused) as why:
+            sys.exit(f"ios_native_sdk: built-in {archive.name}: {why}")
+    asked.extend((mod_id, package[0]) for mod_id, package in local_packages.items())
     if not asked:
-        sys.exit("ios_native_sdk: no mod named")
+        sys.exit("ios_native_sdk: no built-in or catalog mod")
     folder = ROOT / MODS_DIR
     if folder.exists():
         shutil.rmtree(folder)
@@ -596,18 +612,23 @@ def add(index: Path, out: Path, wanted: list[str]) -> None:
     fallback_index = ROOT / "packaging" / "ios" / "registry" / "index.json"
     for mod_id, version in sorted(asked):
         try:
-            try:
-                entry = find(index, mod_id, version)
-            except Refused:
-                # A pinned package may be newer than the upstream index snapshot this runner fetched.
-                # Only use the port's checked-in index as a fallback for that exact id and version.
-                if index.resolve() == fallback_index.resolve():
-                    raise
-                entry = find(fallback_index, mod_id, version)
-            files = members(fetch(entry))
-            p = plan(files)
-            if (p["id"], p["version"]) != (mod_id, version):
-                raise Refused(f"{mod_id} {version}: the package says it is {p['id']} {p['version']}")
+            if mod_id in local_packages:
+                local_version, files, p = local_packages[mod_id]
+                if version != local_version:
+                    raise Refused(f"{mod_id}: built-in version is {local_version}, not {version}")
+            else:
+                try:
+                    entry = find(index, mod_id, version)
+                except Refused:
+                    # A pinned package may be newer than the upstream index snapshot this runner fetched.
+                    # Only use the port's checked-in index as a fallback for that exact id and version.
+                    if index.resolve() == fallback_index.resolve():
+                        raise
+                    entry = find(fallback_index, mod_id, version)
+                files = members(fetch(entry))
+                p = plan(files)
+                if (p["id"], p["version"]) != (mod_id, version):
+                    raise Refused(f"{mod_id} {version}: the package says it is {p['id']} {p['version']}")
         except Refused as why:
             sys.exit(f"ios_native_sdk: {why}")
         # The package as it came, for the app: the engine reads a built mod's manifest and content.
