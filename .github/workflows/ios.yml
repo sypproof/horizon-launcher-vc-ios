@@ -235,7 +235,8 @@ jobs:
           cp "$RUNNER_TEMP/staged/native-mods.json" "$RUNNER_TEMP/native-mods.json"
           echo "::notice::built with $(cat "$RUNNER_TEMP/staged/names.txt")"
       # After the old-format mods: the stage writes the source anew, and these are crates beside it.
-      - name: Add the built-in and requested catalog mods to the program
+      - name: Add the catalog mods to the program
+        if: ${{ inputs.catalog_mods }}
         env:
           CATALOG_MODS: ${{ inputs.catalog_mods }}
         run: |
